@@ -7,7 +7,6 @@ import { ConfigError, loadConfig } from "../config/load.js";
 import { startNode } from "../server/app.js";
 import { createContext } from "../server/context.js";
 import { createHttpFacilitator } from "../pay/facilitator.js";
-import { runDemo } from "../demo/run.js";
 import { formatEvent } from "./feed.js";
 
 const program = new Command().name("pub402").option("--config <path>", "path to inbox.yaml");
@@ -151,7 +150,6 @@ program
 
 program.command("playground").description("run the hosted playground server").action(action(async () => void (await import("../playground/index.js"))));
 
-program.command("demo").description("run the self-contained testnet demo").action(action(async () => void (process.exitCode = await runDemo())));
 
 await program.parseAsync().catch((error: unknown) => {
   console.error(error instanceof ConfigError ? error.message : error);

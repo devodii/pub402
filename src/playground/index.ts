@@ -15,8 +15,8 @@ import {
 } from "../api/generated/zod.gen.js";
 import { createAdminClient, unwrap } from "../client/admin.js";
 import { send } from "../client/send.js";
-import { balanceOf, fundWithFriendbot, issueDemoToken, sendToken, type DemoToken } from "../demo/token.js";
-import { botFollowsOdii, defaultProfiles, replayPayment, spoofCarol, startNodes, type Accounts, type DemoNodes, type Profiles } from "../demo/world.js";
+import { balanceOf, fundWithFriendbot, issueDemoToken, sendToken, type DemoToken } from "./token.js";
+import { botFollowsOdii, defaultProfiles, replayPayment, spoofCarol, startNodes, type Accounts, type DemoNodes, type Profiles } from "./world.js";
 import { currentPostage } from "../fed/gate.js";
 
 const PORT = Number(process.env["PORT"] ?? 8080);

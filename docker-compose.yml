@@ -8,8 +8,33 @@ x-build: &build
     RUN pnpm install --frozen-lockfile && pnpm build
 
 services:
-  node:
+  playground:
     build: *build
+    image: pub402
+    command: node dist/cli/index.js playground
+    env_file: .env
+    environment:
+      PLAYGROUND_DATA_DIR: /data
+      ALLOWED_ORIGINS: http://localhost:5173
+    volumes:
+      - playground-data:/data
+    ports:
+      - "8080:8080"
+
+  web:
+    image: pub402
+    depends_on:
+      - playground
+    command: pnpm --filter pub402-web exec vite --host 0.0.0.0
+    environment:
+      VITE_PLAYGROUND_URL: http://localhost:8080
+    volumes:
+      - ./web/src:/app/web/src
+    ports:
+      - "5173:5173"
+
+  node:
+    profiles: [node]
     image: pub402
     command: node dist/cli/index.js start
     env_file: .env
@@ -21,18 +46,20 @@ services:
     ports:
       - "4020:4020"
 
-  playground:
-    build: *build
+  generate:
+    profiles: [tools]
     image: pub402
-    command: node dist/cli/index.js playground
-    env_file: .env
-    environment:
-      PLAYGROUND_DATA_DIR: /data
+    command: pnpm generate
     volumes:
-      - playground-data:/data
-    ports:
-      - "8080:8080"
+      - ./openapi:/app/openapi:ro
+      - ./src/api:/app/src/api
+      - ./web/src/api:/app/web/src/api
+
+  check:
+    profiles: [tools]
+    image: pub402
+    command: sh -c "pnpm typecheck && pnpm web:build"
 
 volumes:
-  node-data:
   playground-data:
+  node-data:

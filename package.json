@@ -17,7 +17,7 @@
     "typecheck": "tsc --noEmit",
     "generate": "openapi-ts && openapi-ts -f openapi-ts.web.config.ts",
     "test": "vitest run",
-    "demo": "tsx src/cli/index.ts demo",
+    "playground": "tsx src/cli/index.ts playground",
     "web": "pnpm --filter pub402-web dev",
     "web:build": "pnpm --filter pub402-web build"
   },
