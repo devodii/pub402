@@ -107,6 +107,7 @@ export type Message = {
 
 export type Follower = {
     actor: string;
+    handle: Handle;
     inbox: string;
     state: 'pending' | 'approved';
     requested_at: string;
@@ -148,7 +149,10 @@ export type ReplyRequest = {
 };
 
 export type SendRequest = {
-    to: Handle;
+    /**
+     * Recipient handle such as "@alice@example.com", or an actor URL
+     */
+    to: string;
     text: string;
     max_price: Amount;
 };

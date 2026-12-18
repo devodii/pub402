@@ -355,9 +355,10 @@ components:
 
     Follower:
       type: object
-      required: [actor, inbox, state, requested_at, follow_activity_id]
+      required: [actor, handle, inbox, state, requested_at, follow_activity_id]
       properties:
         actor: { type: string, format: uri }
+        handle: { $ref: "#/components/schemas/Handle" }
         inbox: { type: string, format: uri }
         state: { type: string, enum: [pending, approved] }
         requested_at: { type: string, format: date-time }
@@ -413,7 +414,10 @@ components:
       type: object
       required: [to, text, max_price]
       properties:
-        to: { $ref: "#/components/schemas/Handle" }
+        to:
+          type: string
+          minLength: 1
+          description: Recipient handle such as "@alice@example.com", or an actor URL
         text: { type: string, minLength: 1 }
         max_price: { $ref: "#/components/schemas/Amount" }
 

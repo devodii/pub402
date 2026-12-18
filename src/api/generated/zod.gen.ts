@@ -116,6 +116,7 @@ export const zMessage = z.object({
 
 export const zFollower = z.object({
     actor: z.url(),
+    handle: zHandle,
     inbox: z.url(),
     state: z.enum(['pending', 'approved']),
     requested_at: z.iso.datetime(),
@@ -165,7 +166,7 @@ export const zReplyRequest = z.object({
 });
 
 export const zSendRequest = z.object({
-    to: zHandle,
+    to: z.string().min(1),
     text: z.string().min(1),
     max_price: zAmount
 });
