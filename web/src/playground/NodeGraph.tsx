@@ -2,7 +2,7 @@ import * as Lucide from "lucide-react";
 import * as XY from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import * as React from "react";
-import type { ActorProfile, InboxEvent, PlaygroundState } from "../api";
+import type { ActorProfile, InboxEvent, PlaygroundState } from "@pub402/api";
 import { AnimatedNumber, Avatar, Badge, cx } from "../ui";
 
 type Kind = "free" | "challenge" | "paid" | "refund" | "rejected";

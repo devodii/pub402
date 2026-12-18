@@ -1,6 +1,6 @@
 import * as Lucide from "lucide-react";
 import * as React from "react";
-import type { ActorProfile, PlaygroundState } from "../api";
+import type { ActorProfile, PlaygroundState } from "@pub402/api";
 import { AnimatedNumber, Avatar, Badge, Button, Input, Label, Textarea, cx } from "../ui";
 import { NodeGraph } from "./NodeGraph";
 import { Terminal, toLines } from "./Terminal";

@@ -1,7 +1,7 @@
 import { Activity, Create, Follow } from "@fedify/vocab";
 import type { Handler } from "hono";
 import type BigNumber from "bignumber.js";
-import type { PaymentRequired } from "../api/generated/index.js";
+import type { PaymentRequired } from "@pub402/api";
 import { PAYMENT_RESPONSE_HEADER, PAYMENT_SIGNATURE_HEADER } from "../pay/x402.js";
 import { decide, type PaymentProof } from "../policy/decide.js";
 import { currentPrice } from "../policy/pricing.js";

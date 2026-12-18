@@ -1,6 +1,7 @@
 packages:
   - "."
   - web
+  - packages/*
 allowBuilds:
   esbuild: false
   "@parcel/watcher": false

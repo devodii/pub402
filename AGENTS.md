@@ -8,17 +8,20 @@ pub402: an ActivityPub inbox (Fedify + Hono) gated by x402 payments on Stellar. 
 pnpm install
 pnpm typecheck
 pnpm build
-pnpm generate     # regenerate src/api/generated from openapi/pub402.yaml
-pnpm demo         # end-to-end run on Stellar testnet, no secrets needed
+pnpm generate     # regenerate packages/api/src from openapi/pub402.yaml
+pnpm playground   # the hosted playground server (testnet, no secrets needed)
+pnpm web          # the web app on :5173
 ```
 
-Node 22+, pnpm. CI runs install, generate (and fails on a diff), typecheck and build.
+Node 22+, pnpm. `pnpm build` generates, then builds the api package, the server and the web app. CI checks the generated code is up to date, typechecks, builds, and deploys the web app to GitHub Pages on every push to `main`.
 
 ## Where things live
 
 | Path | What |
 |---|---|
-| `openapi/pub402.yaml` | The API contract. Edit this, then `pnpm generate`. Never edit `src/api/generated`. |
+| `openapi/pub402.yaml` | The API contract. Edit this, then `pnpm generate`. |
+| `packages/api` | `@pub402/api`: types, zod schemas and a typed client, all generated from the spec and shared by the server and the web app. Never edit `src`. |
+| `web/` | The web playground: React, Vite, SCSS. Deployed to GitHub Pages by CI. |
 | `src/fed/federation.ts` | Fedify setup: actor, key pairs, collections, inbox listeners |
 | `src/fed/gate.ts` | Hono middleware in front of the inbox: blocks, rate limits, 402 challenge, payment settlement |
 | `src/policy/` | Pure functions: trust, surge pricing, the decision table |
@@ -26,7 +29,8 @@ Node 22+, pnpm. CI runs install, generate (and fails on a diff), typecheck and b
 | `src/server/` | Context, Hono apps, public and admin routes |
 | `src/client/send.ts` | The auto-paying sender |
 | `src/store/` | JSON file store and record types |
-| `src/cli/`, `src/demo/` | The `pub402` command and the demo |
+| `src/cli/` | The `pub402` command |
+| `src/playground/` | The hosted playground server: three nodes, preset and custom tokens, avatars |
 
 ## Rules
 

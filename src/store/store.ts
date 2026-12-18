@@ -1,4 +1,4 @@
-import type { Follower, InboxEvent, Message, Receipt, Refund } from "../api/generated/index.js";
+import type { Follower, InboxEvent, Message, Receipt, Refund } from "@pub402/api";
 
 export type { Follower, InboxEvent, Message, Receipt, Refund };
 

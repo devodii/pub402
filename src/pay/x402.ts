@@ -7,7 +7,7 @@ import { x402ResourceServer } from "@x402/core/server";
 import { createHash } from "node:crypto";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";
 import { ExactStellarScheme } from "@x402/stellar/exact/server";
-import type { PaymentRequired } from "../api/generated/index.js";
+import type { PaymentRequired } from "@pub402/api";
 import type { ResolvedAsset } from "../config/schema.js";
 import type BigNumber from "bignumber.js";
 import { fromBaseUnits, toBaseUnits } from "./amounts.js";

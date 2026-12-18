@@ -11,7 +11,7 @@ import {
   type PlaygroundState,
   type ResetRequest,
   type SendResult,
-} from "../api";
+} from "@pub402/api";
 
 export interface LogEntry {
   id: number;

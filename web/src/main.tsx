@@ -1,7 +1,7 @@
 import * as React from "react";
 import * as ReactDOM from "react-dom/client";
 import { App } from "./App";
-import { client } from "./api/client.gen";
+import { client } from "@pub402/api/client";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./styles/main.scss";

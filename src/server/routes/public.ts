@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Hono } from "hono";
 import { parse } from "yaml";
-import type { Policy } from "../../api/generated/index.js";
+import type { Policy } from "@pub402/api";
 import type { AppContext } from "../context.js";
 
 const openApiDocument = parse(readFileSync(new URL("../../../openapi/pub402.yaml", import.meta.url), "utf8"));

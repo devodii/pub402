@@ -2,7 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import { Accept, Create, Follow, Note, Reject, isActor } from "@fedify/vocab";
 import { Hono, type Context } from "hono";
 import { randomUUID } from "node:crypto";
-import type { AcceptResponse, ApproveResponse, ErrorResponse, EventPage, RejectResponse, ReplyResponse } from "../../api/generated/index.js";
+import type { AcceptResponse, ApproveResponse, ErrorResponse, EventPage, RejectResponse, ReplyResponse } from "@pub402/api";
 import {
   zAcceptMessageBody,
   zApproveFollowerBody,
@@ -11,7 +11,7 @@ import {
   zRejectFollowerBody,
   zReplyToMessageBody,
   zSendMessageBody,
-} from "../../api/generated/zod.gen.js";
+} from "@pub402/api/zod";
 import { send } from "../../client/send.js";
 import { refundMessage } from "../../pay/refund.js";
 import { record } from "../../store/record.js";

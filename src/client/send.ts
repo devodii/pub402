@@ -5,7 +5,7 @@ import { decodePaymentResponseHeader, x402HTTPClient } from "@x402/core/http";
 import { createEd25519Signer } from "@x402/stellar";
 import { ExactStellarScheme } from "@x402/stellar/exact/client";
 import { randomUUID } from "node:crypto";
-import type { SendResult } from "../api/generated/index.js";
+import type { SendResult } from "@pub402/api";
 import { fromBaseUnits, parseAmount, toBaseUnits } from "../pay/amounts.js";
 import { PAYMENT_RESPONSE_HEADER } from "../pay/x402.js";
 import type { AppContext } from "../server/context.js";

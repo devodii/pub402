@@ -11,7 +11,8 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "paths": { "@pub402/api": ["../packages/api/src/index.ts"], "@pub402/api/client": ["../packages/api/src/client.gen.ts"] }
   },
   "include": ["src", "vite.config.ts"]
 }

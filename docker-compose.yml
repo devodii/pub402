@@ -52,13 +52,12 @@ services:
     command: pnpm generate
     volumes:
       - ./openapi:/app/openapi:ro
-      - ./src/api:/app/src/api
-      - ./web/src/api:/app/web/src/api
+      - ./packages/api/src:/app/packages/api/src
 
   check:
     profiles: [tools]
     image: pub402
-    command: sh -c "pnpm typecheck && pnpm web:build"
+    command: sh -c "pnpm typecheck && pnpm build:web"
 
 volumes:
   playground-data:

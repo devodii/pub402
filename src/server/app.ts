@@ -4,7 +4,7 @@ import { serve } from "@hono/node-server";
 import { Hono, type ErrorHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
-import type { ErrorResponse } from "../api/generated/index.js";
+import type { ErrorResponse } from "@pub402/api";
 import type { AppContext } from "./context.js";
 import { inboxGate } from "../fed/gate.js";
 import { adminRoutes } from "./routes/admin.js";

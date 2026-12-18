@@ -1,7 +1,7 @@
 import "@fontsource-variable/jetbrains-mono";
 import * as Lucide from "lucide-react";
 import * as React from "react";
-import type { InboxEvent } from "../api";
+import type { InboxEvent } from "@pub402/api";
 import { cx } from "../ui";
 import { explorer, type HistoryEntry } from "./usePlayground";
 

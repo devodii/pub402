@@ -5,14 +5,14 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { ActionResult, PlaygroundState, Token } from "../api/generated/index.js";
+import type { ActionResult, PlaygroundState, Token } from "@pub402/api";
 import {
   zIssuePlaygroundTokenBody,
   zPlaygroundAttackBody,
   zPlaygroundReplyBody,
   zPlaygroundSendBody,
   zResetPlaygroundBody,
-} from "../api/generated/zod.gen.js";
+} from "@pub402/api/zod";
 import { createAdminClient, unwrap } from "../client/admin.js";
 import { send } from "../client/send.js";
 import { balanceOf, fundWithFriendbot, issueDemoToken, sendToken, type DemoToken } from "./token.js";

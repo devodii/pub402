@@ -1,7 +1,7 @@
 import { createMcpHandler } from "mcp-handler";
 import { isActor } from "@fedify/vocab";
 import { z } from "zod";
-import { zGetPolicyResponse, zListMessagesQuery, zSendMessageBody } from "../../api/generated/zod.gen.js";
+import { zGetPolicyResponse, zListMessagesQuery, zSendMessageBody } from "@pub402/api/zod";
 import { send } from "../../client/send.js";
 import type { AppContext } from "../context.js";
 

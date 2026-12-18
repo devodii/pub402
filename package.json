@@ -12,14 +12,15 @@
     "pub402": "./dist/cli/index.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "generate": "openapi-ts",
+    "build:api": "pnpm --filter @pub402/api build",
+    "build:server": "tsc -p tsconfig.build.json",
+    "build:web": "pnpm --filter pub402-web build",
+    "build": "pnpm generate && pnpm build:api && pnpm build:server && pnpm build:web",
+    "typecheck": "pnpm build:api && tsc --noEmit && pnpm --filter pub402-web exec tsc --noEmit",
     "start": "node dist/cli/index.js ${PUB402_COMMAND:-start}",
-    "typecheck": "tsc --noEmit",
-    "generate": "openapi-ts && openapi-ts -f openapi-ts.web.config.ts",
-    "test": "vitest run",
     "playground": "tsx src/cli/index.ts playground",
-    "web": "pnpm --filter pub402-web dev",
-    "web:build": "pnpm --filter pub402-web build"
+    "web": "pnpm --filter pub402-web dev"
   },
   "dependencies": {
     "@fedify/fedify": "2.4.6",
@@ -28,6 +29,7 @@
     "@hono/node-server": "2.1.13",
     "@hono/zod-validator": "0.9.1",
     "@modelcontextprotocol/server": "2.5.0",
+    "@pub402/api": "workspace:*",
     "@stellar/stellar-sdk": "17.5.0",
     "@x402/core": "2.34.0",
     "@x402/express": "2.34.0",
