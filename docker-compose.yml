@@ -56,7 +56,7 @@ services:
     command: pnpm generate
     volumes:
       - ./openapi:/app/openapi:ro
-      - ./packages/api/src:/app/packages/api/src
+      - ./packages/api:/app/packages/api
 
   check:
     profiles: [tools]
