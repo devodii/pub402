@@ -36,7 +36,7 @@ program
   .description("write an inbox.yaml")
   .requiredOption("--username <name>")
   .requiredOption("--public-url <url>")
-  .requiredOption("--pay-to <G...>", "Stellar account that receives postage")
+  .requiredOption("--pay-to <account>", "Stellar account that receives postage")
   .option("--out <path>", "output file", "inbox.yaml")
   .action(
     action(async ({ username, publicUrl, payTo, out }: { username: string; publicUrl: string; payTo: string; out: string }) => {
