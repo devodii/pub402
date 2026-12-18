@@ -20,9 +20,9 @@ Node 22+, pnpm. `pnpm build` generates, then builds the api package, the server 
 
 | Path | What |
 |---|---|
-| `openapi/pub402.yaml` | The API contract. Edit this, then `pnpm generate`. |
+| `openapi/pub402.yaml` | The API contract and the Swagger UI source. Every endpoint must be in it. Edit this, then `pnpm generate`. |
 | `packages/api` | `@pub402/api`: types, zod schemas and a typed client, all generated from the spec and shared by the server and the web app. Never edit `src`. |
-| `web/` | The web playground: React, Vite, SCSS. Deployed to GitHub Pages by CI. |
+| `web/` | The web playground (React, Vite, SCSS) and the Swagger UI page at `web/public/api`. Deployed to GitHub Pages by CI. |
 | `src/fed/federation.ts` | Fedify setup: actor, key pairs, collections, inbox listeners |
 | `src/fed/gate.ts` | Hono middleware in front of the inbox: blocks, rate limits, 402 challenge, payment settlement |
 | `src/policy/` | Pure functions: trust, surge pricing, the decision table |

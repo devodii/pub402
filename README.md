@@ -2,9 +2,9 @@
 
 An ActivityPub inbox gated by [x402](https://www.x402.org) payments on Stellar. People you trust message you for free. Strangers and AI agents get a `402 Payment Required` and pay postage before the message is accepted. If you reply, the postage is refunded.
 
-**[Playground](https://devodii.github.io/pub402/)** · Live node: `@pub402@pub402-production.up.railway.app` ([policy](https://pub402-production.up.railway.app/policy))
+**[Playground](https://devodii.github.io/pub402/)** · **[API docs](https://devodii.github.io/pub402/api/)** · Live node: `@pub402@pub402-production.up.railway.app` ([policy](https://pub402-production.up.railway.app/policy))
 
-Built on [Fedify](https://fedify.dev) and [Hono](https://hono.dev). The API contract is [`openapi/pub402.yaml`](openapi/pub402.yaml), and a running node serves it at `/openapi.json`.
+Built on [Fedify](https://fedify.dev) and [Hono](https://hono.dev). The API contract is [`openapi/pub402.yaml`](openapi/pub402.yaml). It is browsable as [Swagger UI](https://devodii.github.io/pub402/api/), with every endpoint, its query parameters, worked examples and a live "Try it out". A running node also serves it at `/openapi.json`.
 
 ## Try it
 
@@ -75,7 +75,7 @@ Other x402 paid inboxes exist on other chains (Email35, Forward X402, x402mail, 
 
 ## Development
 
-`openapi/pub402.yaml` is the single source of truth. `packages/api` (`@pub402/api`) holds the types, zod schemas and typed client generated from it, and both the server and the web app import from there.
+`openapi/pub402.yaml` is the single source of truth. It documents every endpoint (discovery, inbox, admin, MCP and the playground) and drives two things: the Swagger UI page at `web/public/api`, and `packages/api` (`@pub402/api`), which holds the types, zod schemas and typed client that both the server and the web app import.
 
 ```
 pnpm generate    # regenerate packages/api/src from the spec
@@ -84,7 +84,7 @@ pnpm typecheck
 pnpm test        # the decision table, pricing, amounts, and the inbox gate end to end
 ```
 
-CI checks the generated code is up to date, typechecks, runs the tests, builds, and deploys the web app to GitHub Pages on every push to `main`.
+CI checks the generated code is up to date, typechecks, runs the tests, builds, and deploys the web app and the API docs to GitHub Pages on every push to `main`.
 
 ## Limitations
 
