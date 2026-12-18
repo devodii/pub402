@@ -73,15 +73,16 @@ export function buildFollow(input: { readonly publicUrl: string; readonly actor:
   };
 }
 
-export function buildAccept(input: {
+export function buildFollowResponse(input: {
+  readonly type: "Accept" | "Reject";
   readonly publicUrl: string;
   readonly actor: string;
   readonly follow: { readonly id: string; readonly actor: string; readonly object: string };
 }) {
   return {
     "@context": ACTIVITY_CONTEXT,
-    id: newActivityId(input.publicUrl, "accept"),
-    type: "Accept" as const,
+    id: newActivityId(input.publicUrl, input.type.toLowerCase()),
+    type: input.type,
     actor: input.actor,
     object: { ...input.follow, type: "Follow" as const },
   };
