@@ -20,7 +20,7 @@ export interface DemoNode {
 }
 
 export interface DemoNodes {
-  readonly alice: DemoNode;
+  readonly odii: DemoNode;
   readonly carol: DemoNode;
   readonly bot: DemoNode;
 }
@@ -30,15 +30,19 @@ export interface Profile {
   readonly avatar_url: string;
 }
 
-export type Profiles = Record<"alice" | "carol" | "bot", Profile>;
+export type Profiles = Record<"odii" | "carol" | "bot", Profile>;
 
-export const defaultProfiles: Profiles = Object.fromEntries(
-  ["alice", "carol", "bot"].map((name) => [name, { name, avatar_url: `https://api.dicebear.com/9.x/notionists/svg?seed=${name}` }]),
-) as Profiles;
+const generatedAvatar = (seed: string): string => `https://api.dicebear.com/9.x/notionists/svg?seed=${seed}`;
+
+export const defaultProfiles: Profiles = {
+  odii: { name: "Odii", avatar_url: "https://avatars.githubusercontent.com/u/113144477?v=4" },
+  carol: { name: "Carol", avatar_url: generatedAvatar("carol") },
+  bot: { name: "Postage Bot", avatar_url: generatedAvatar("bot") },
+};
 
 export interface Accounts {
   readonly issuer: Keypair;
-  readonly alice: Keypair;
+  readonly odii: Keypair;
   readonly carol: Keypair;
   readonly bot: Keypair;
 }
@@ -68,25 +72,25 @@ async function startDemoNode(name: string, port: number, token: DemoToken, owner
 
 export async function startNodes(token: DemoToken, accounts: Accounts, dataDir: string, profiles: Profiles = defaultProfiles): Promise<DemoNodes> {
   process.env["PUB402_ALLOW_PRIVATE_HOSTS"] = "1";
-  const [alice, carol, bot] = await Promise.all([
-    startDemoNode("alice", 4030, token, accounts.alice, dataDir, ["@carol@localhost:4031"], profiles.alice),
-    startDemoNode("carol", 4031, token, accounts.carol, dataDir, ["@alice@localhost:4030"], profiles.carol),
-    startDemoNode("bot", 4032, token, accounts.bot, dataDir, ["@alice@localhost:4030"], profiles.bot),
+  const [odii, carol, bot] = await Promise.all([
+    startDemoNode("odii", 4030, token, accounts.odii, dataDir, ["@carol@localhost:4031"], profiles.odii),
+    startDemoNode("carol", 4031, token, accounts.carol, dataDir, ["@odii@localhost:4030"], profiles.carol),
+    startDemoNode("bot", 4032, token, accounts.bot, dataDir, ["@odii@localhost:4030"], profiles.bot),
   ]);
-  return { alice, carol, bot };
+  return { odii, carol, bot };
 }
 
-export async function replayPayment({ alice, bot }: DemoNodes, paymentHeaders: Record<string, string>): Promise<{ status: number; reason?: string }> {
+export async function replayPayment({ odii, bot }: DemoNodes, paymentHeaders: Record<string, string>): Promise<{ status: number; reason?: string }> {
   const ctx = bot.node.context.federation.createContext(new URL(bot.url), undefined);
   const [key] = await ctx.getActorKeyPairs("bot");
   if (!key) throw new Error("bot has no signing key");
   const create = new Create({
     id: new URL(`${bot.url}/activities/${randomUUID()}`),
     actor: new URL(bot.actor),
-    to: new URL(alice.actor),
-    object: new Note({ id: new URL(`${bot.url}/notes/${randomUUID()}`), attribution: new URL(bot.actor), to: new URL(alice.actor), content: "replayed" }),
+    to: new URL(odii.actor),
+    object: new Note({ id: new URL(`${bot.url}/notes/${randomUUID()}`), attribution: new URL(bot.actor), to: new URL(odii.actor), content: "replayed" }),
   });
-  const request = new Request(`${alice.actor}/inbox`, {
+  const request = new Request(`${odii.actor}/inbox`, {
     method: "POST",
     headers: { "content-type": "application/activity+json", ...paymentHeaders },
     body: JSON.stringify(await create.toJsonLd()),
@@ -96,15 +100,15 @@ export async function replayPayment({ alice, bot }: DemoNodes, paymentHeaders: R
   return { status: response.status, ...(body.reason ? { reason: body.reason } : {}) };
 }
 
-export async function spoofCarol({ alice, carol }: DemoNodes): Promise<number> {
+export async function spoofCarol({ odii, carol }: DemoNodes): Promise<number> {
   const wrongKey = await generateCryptoKeyPair();
   const create = new Create({
     id: new URL(`${carol.url}/activities/${randomUUID()}`),
     actor: new URL(carol.actor),
-    to: new URL(alice.actor),
-    object: new Note({ id: new URL(`${carol.url}/notes/${randomUUID()}`), attribution: new URL(carol.actor), to: new URL(alice.actor), content: "I am carol" }),
+    to: new URL(odii.actor),
+    object: new Note({ id: new URL(`${carol.url}/notes/${randomUUID()}`), attribution: new URL(carol.actor), to: new URL(odii.actor), content: "I am carol" }),
   });
-  const request = new Request(`${alice.actor}/inbox`, {
+  const request = new Request(`${odii.actor}/inbox`, {
     method: "POST",
     headers: { "content-type": "application/activity+json" },
     body: JSON.stringify(await create.toJsonLd()),
@@ -112,11 +116,11 @@ export async function spoofCarol({ alice, carol }: DemoNodes): Promise<number> {
   return (await fetch(await signRequest(request, wrongKey.privateKey, new URL(`${carol.actor}#main-key`)))).status;
 }
 
-export async function botFollowsAlice({ alice, bot }: DemoNodes): Promise<void> {
+export async function botFollowsOdii({ odii, bot }: DemoNodes): Promise<void> {
   const ctx = bot.node.context.federation.createContext(new URL(bot.url), undefined);
   await ctx.sendActivity(
     { identifier: "bot" },
-    { id: new URL(alice.actor), inboxId: new URL(`${alice.actor}/inbox`) },
-    new Follow({ id: new URL(`${bot.url}/activities/${randomUUID()}`), actor: new URL(bot.actor), object: new URL(alice.actor) }),
+    { id: new URL(odii.actor), inboxId: new URL(`${odii.actor}/inbox`) },
+    new Follow({ id: new URL(`${bot.url}/activities/${randomUUID()}`), actor: new URL(bot.actor), object: new URL(odii.actor) }),
   );
 }

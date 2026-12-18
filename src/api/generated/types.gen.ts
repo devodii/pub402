@@ -150,7 +150,7 @@ export type ReplyRequest = {
 
 export type SendRequest = {
     /**
-     * Recipient handle such as "@alice@example.com", or an actor URL
+     * Recipient handle such as "@odii@example.com", or an actor URL
      */
     to: string;
     text: string;
@@ -214,13 +214,13 @@ export type PlaygroundState = {
     token: Token;
     tokens: Array<Token>;
     profiles: {
-        alice: ActorProfile;
+        odii: ActorProfile;
         carol: ActorProfile;
         bot: ActorProfile;
     };
     balances: {
         bot: Amount;
-        alice: Amount;
+        odii: Amount;
     };
     price: Amount;
     messages: Array<Message>;
@@ -267,7 +267,7 @@ export type ResetRequest = {
      */
     token?: string;
     profiles?: {
-        alice?: ProfileInput;
+        odii?: ProfileInput;
         carol?: ProfileInput;
         bot?: ProfileInput;
     };

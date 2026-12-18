@@ -1,9 +1,10 @@
 version: 1
 
 actor:
-  username: alice
-  name: Alice
+  username: odii
+  name: Odii
   summary: Open inbox. Strangers pay postage, refunded if I reply.
+  icon_url: https://avatars.githubusercontent.com/u/113144477?v=4
 
 server:
   public_url: http://localhost:4020

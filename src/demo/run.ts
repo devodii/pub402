@@ -7,7 +7,7 @@ import { createAdminClient, unwrap } from "../client/admin.js";
 import { send } from "../client/send.js";
 import type { RunningNode } from "../server/app.js";
 import { balanceOf, fundWithFriendbot, issueDemoToken } from "./token.js";
-import { botFollowsAlice, replayPayment, spoofCarol, startNodes, type DemoNode } from "./world.js";
+import { botFollowsOdii, replayPayment, spoofCarol, startNodes, type DemoNode } from "./world.js";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet/tx";
 const RETRIES = 3;
@@ -47,48 +47,48 @@ export async function runDemo(): Promise<number> {
 
   const transactions: Array<{ label: string; hash: string }> = [];
   try {
-    const [issuer, alice, bot, carol] = [Keypair.random(), Keypair.random(), Keypair.random(), Keypair.random()];
+    const [issuer, odii, bot, carol] = [Keypair.random(), Keypair.random(), Keypair.random(), Keypair.random()];
 
     await step("Funding testnet accounts with friendbot", async () => {
-      await Promise.all([issuer, alice, bot].map((account) => fundWithFriendbot(account.publicKey())));
+      await Promise.all([issuer, odii, bot].map((account) => fundWithFriendbot(account.publicKey())));
       say(`issuer ${issuer.publicKey()}`);
-      say(`alice  ${alice.publicKey()} (owner)`);
+      say(`odii  ${odii.publicKey()} (owner)`);
       say(`bot    ${bot.publicKey()} (stranger)`);
     }, true);
 
     const token = await step("Issuing the demo token TUSD and deploying its asset contract", async () => {
-      const issued = await issueDemoToken({ code: "TUSD", issuer, holders: [alice, bot], distribute: { to: bot, amount: "10" } });
+      const issued = await issueDemoToken({ code: "TUSD", issuer, holders: [odii, bot], distribute: { to: bot, amount: "10" } });
       say(`TUSD contract ${issued.contract}`);
       say("TUSD is a demo token, not USDC. bot holds 10 TUSD.");
       return issued;
     }, true);
     const balanceBefore = await balanceOf(bot.publicKey(), token);
 
-    const { alice: aliceNode, carol: carolNode, bot: botNode } = await step("Starting three nodes on localhost", async () => {
-      const started = await startNodes(token, { issuer, alice, carol, bot }, dataDir);
+    const { odii: odiiNode, carol: carolNode, bot: botNode } = await step("Starting three nodes on localhost", async () => {
+      const started = await startNodes(token, { issuer, odii, carol, bot }, dataDir);
       nodes.push(...Object.values(started).map(({ node }) => node));
       Object.values(started).forEach(({ name, url }) => say(`@${name}@${url.replace("http://", "")}  ${url}/users/${name}`));
       return started;
     });
-    const world = { alice: aliceNode, carol: carolNode, bot: botNode };
-    const aliceAdmin = createAdminClient(aliceNode.adminPort);
+    const world = { odii: odiiNode, carol: carolNode, bot: botNode };
+    const odiiAdmin = createAdminClient(odiiNode.adminPort);
     const sendFrom = (from: DemoNode, text: string, maxPrice: string, hooks?: Parameters<typeof send>[2]) =>
-      send(from.node.context, { to: aliceNode.actor, text, maxPrice }, hooks);
+      send(from.node.context, { to: odiiNode.actor, text, maxPrice }, hooks);
 
-    await step("carol (free, alice follows her) messages alice", async () => {
-      const result = await sendFrom(carolNode, "Hi Alice, it's Carol.", "0");
+    await step("carol (free, odii follows her) messages odii", async () => {
+      const result = await sendFrom(carolNode, "Hi Odii, it's Carol.", "0");
       expect(result.status === "delivered_free", `expected a free delivery, got ${result.status}`);
       say("202 Accepted, delivered free");
     });
 
-    await step("bot (a stranger) messages alice with a max price of 0", async () => {
+    await step("bot (a stranger) messages odii with a max price of 0", async () => {
       const result = await sendFrom(botNode, "Hello from a bot", "0");
       expect(result.status === "refused_price", `expected a 402, got ${result.status}`);
       say(`402 Payment Required, price ${"price" in result ? result.price : "?"} TUSD, nothing paid`);
     });
 
     let postageProof: Record<string, string> = {};
-    const firstPaid = await step("bot messages alice again with a max price of 1 and pays", async () => {
+    const firstPaid = await step("bot messages odii again with a max price of 1 and pays", async () => {
       const result = await sendFrom(botNode, "Hello again, now with postage", "1", { onPaymentHeaders: (headers) => (postageProof = { ...headers }) });
       expect(result.status === "delivered_paid", `expected a paid delivery, got ${JSON.stringify(result)}`);
       if (result.status === "delivered_paid") {
@@ -122,27 +122,27 @@ export async function runDemo(): Promise<number> {
       say(`${status} rejected, no 402 was offered`);
     });
 
-    await step("bot follows alice: the follow stays pending and bot still pays", async () => {
-      await botFollowsAlice(world);
-      const followers = await unwrap(aliceAdmin.followers.$get());
+    await step("bot follows odii: the follow stays pending and bot still pays", async () => {
+      await botFollowsOdii(world);
+      const followers = await unwrap(odiiAdmin.followers.$get());
       say(`follower state: ${followers.map(({ handle, state }) => `${handle} ${state}`).join(", ")}`);
       const result = await sendFrom(botNode, "Am I free yet?", "0");
       expect(result.status === "refused_price", `expected a 402, got ${result.status}`);
       say("still 402 while the follow is pending");
     });
 
-    await step("alice approves bot, and bot's next note is free", async () => {
-      await unwrap(aliceAdmin.followers.approve.$post({ json: { handle: `@bot@localhost:4032` } }));
+    await step("odii approves bot, and bot's next note is free", async () => {
+      await unwrap(odiiAdmin.followers.approve.$post({ json: { handle: `@bot@localhost:4032` } }));
       const result = await sendFrom(botNode, "Thanks for approving me", "0");
       expect(result.status === "delivered_free", `expected a free delivery, got ${result.status}`);
       say("202 Accepted, delivered free");
     });
 
-    await step("alice replies to the paid message and the postage is refunded", async () => {
-      const messages = await unwrap(aliceAdmin.messages.$get({ query: { limit: "50" } }));
+    await step("odii replies to the paid message and the postage is refunded", async () => {
+      const messages = await unwrap(odiiAdmin.messages.$get({ query: { limit: "50" } }));
       const target = messages.find(({ receipt }) => receipt?.tx_hash === firstPaid.txHash);
       expect(target !== undefined, "paid message not found");
-      const outcome = await unwrap(aliceAdmin.reply.$post({ json: { message_id: target!.id, text: "Thanks, received." } }));
+      const outcome = await unwrap(odiiAdmin.reply.$post({ json: { message_id: target!.id, text: "Thanks, received." } }));
       expect(outcome.refund?.status === "refunded", `expected a refund, got ${JSON.stringify(outcome.refund)}`);
       if (outcome.refund?.status === "refunded") {
         say(`reply delivered, refunded ${outcome.refund.amount} TUSD, tx ${outcome.refund.tx_hash}`);
@@ -151,7 +151,7 @@ export async function runDemo(): Promise<number> {
     });
 
     await step("Receipts", async () => {
-      const { events } = await unwrap(aliceAdmin.events.$get({ query: {} }));
+      const { events } = await unwrap(odiiAdmin.events.$get({ query: {} }));
       console.log();
       events.forEach((event) => console.log(`     ${formatEvent(event)}`));
       console.log();

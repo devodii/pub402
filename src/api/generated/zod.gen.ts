@@ -244,13 +244,13 @@ export const zPlaygroundState = z.object({
     token: zToken,
     tokens: z.array(zToken),
     profiles: z.object({
-        alice: zActorProfile,
+        odii: zActorProfile,
         carol: zActorProfile,
         bot: zActorProfile
     }),
     balances: z.object({
         bot: zAmount,
-        alice: zAmount
+        odii: zAmount
     }),
     price: zAmount,
     messages: z.array(zMessage),
@@ -271,7 +271,7 @@ export const zIssueTokenRequest = z.object({
 export const zResetRequest = z.object({
     token: z.string().optional(),
     profiles: z.object({
-        alice: zProfileInput.optional(),
+        odii: zProfileInput.optional(),
         carol: zProfileInput.optional(),
         bot: zProfileInput.optional()
     }).optional()

@@ -226,7 +226,7 @@ paths:
     post:
       tags: [playground]
       operationId: playgroundSend
-      summary: Send a note to alice as carol (free) or as bot (a stranger who pays)
+      summary: Send a note to odii as carol (free) or as bot (a stranger who pays)
       requestBody:
         required: true
         content:
@@ -260,7 +260,7 @@ paths:
     post:
       tags: [playground]
       operationId: playgroundFollow
-      summary: bot sends alice a Follow request
+      summary: bot sends odii a Follow request
       responses:
         "200":
           description: Outcome
@@ -272,7 +272,7 @@ paths:
     post:
       tags: [playground]
       operationId: playgroundApprove
-      summary: alice approves bot as a follower
+      summary: odii approves bot as a follower
       responses:
         "200":
           description: Outcome
@@ -284,7 +284,7 @@ paths:
     post:
       tags: [playground]
       operationId: playgroundReply
-      summary: alice replies to a message, refunding its postage if it was paid
+      summary: odii replies to a message, refunding its postage if it was paid
       requestBody:
         required: true
         content:
@@ -353,7 +353,7 @@ components:
     Handle:
       type: string
       pattern: '^@[^@\s]+@[^@\s]+$'
-      examples: ["@alice@example.com"]
+      examples: ["@odii@example.com"]
 
     ErrorResponse:
       type: object
@@ -543,7 +543,7 @@ components:
         to:
           type: string
           minLength: 1
-          description: Recipient handle such as "@alice@example.com", or an actor URL
+          description: Recipient handle such as "@odii@example.com", or an actor URL
         text: { type: string, minLength: 1 }
         max_price: { $ref: "#/components/schemas/Amount" }
 
@@ -630,17 +630,17 @@ components:
           items: { $ref: "#/components/schemas/Token" }
         profiles:
           type: object
-          required: [alice, carol, bot]
+          required: [odii, carol, bot]
           properties:
-            alice: { $ref: "#/components/schemas/ActorProfile" }
+            odii: { $ref: "#/components/schemas/ActorProfile" }
             carol: { $ref: "#/components/schemas/ActorProfile" }
             bot: { $ref: "#/components/schemas/ActorProfile" }
         balances:
           type: object
-          required: [bot, alice]
+          required: [bot, odii]
           properties:
             bot: { $ref: "#/components/schemas/Amount" }
-            alice: { $ref: "#/components/schemas/Amount" }
+            odii: { $ref: "#/components/schemas/Amount" }
         price: { $ref: "#/components/schemas/Amount" }
         messages:
           type: array
@@ -690,6 +690,6 @@ components:
         profiles:
           type: object
           properties:
-            alice: { $ref: "#/components/schemas/ProfileInput" }
+            odii: { $ref: "#/components/schemas/ProfileInput" }
             carol: { $ref: "#/components/schemas/ProfileInput" }
             bot: { $ref: "#/components/schemas/ProfileInput" }

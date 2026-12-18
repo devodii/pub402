@@ -15,7 +15,7 @@ export const mcpHandler = (node: AppContext) =>
         {
           title: "Inspect an inbox policy",
           description: "Fetch the postage policy of a pub402 inbox: network, asset, base price, surge rules and refund terms.",
-          inputSchema: z.object({ handle: z.string().describe('Handle such as "@alice@example.com", or an actor URL') }),
+          inputSchema: z.object({ handle: z.string().describe('Handle such as "@odii@example.com", or an actor URL') }),
         },
         async ({ handle }) => {
           const ctx = node.federation.createContext(new URL(node.config.server.public_url), undefined);
