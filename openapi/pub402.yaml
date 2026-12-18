@@ -2,25 +2,148 @@ openapi: 3.1.0
 info:
   title: pub402
   version: 0.1.0
-  description: >
-    An ActivityPub inbox gated by x402 payments on Stellar. Trusted senders are free. Strangers receive
-    402 Payment Required and pay postage, which is refunded when the owner replies.
+  description: |
+    An ActivityPub inbox gated by x402 payments on Stellar. People you trust message you for free.
+    Strangers and AI agents get `402 Payment Required` and pay a small postage, which is refunded when the owner replies.
+
+    **The flow in four calls**
+
+    1. `GET /.well-known/webfinger?resource=acct:you@host` finds the actor, and `GET /policy` shows the price.
+    2. `POST /users/{username}/inbox` with a signed `Create` of a `Note`. A stranger gets `402` and a `PAYMENT-REQUIRED` header.
+    3. Pay the requirement with an x402 client, then repeat the same request with a `PAYMENT-SIGNATURE` header.
+    4. The node answers `202` with a `PAYMENT-RESPONSE` header holding the Stellar transaction. A reply refunds the postage.
+
+    The inbox needs an HTTP Signature, so it cannot be called from this page. Use the `pub402 send` command, or try every step with one click in the
+    [web playground](https://devodii.github.io/pub402/). The **playground** endpoints below are live and can be called from here.
   license:
     name: MIT
+externalDocs:
+  description: Source code and README
+  url: https://github.com/devodii/pub402
 servers:
+  - url: https://pub402-production.up.railway.app
+    description: Live node (testnet USDC)
   - url: http://localhost:4020
-    description: Public node
-  - url: http://127.0.0.1:4021
-    description: Local admin API, never exposed publicly
+    description: Local node
 tags:
-  - name: public
+  - name: discovery
+    description: Open to anyone. How clients find an inbox and its price.
+  - name: inbox
+    description: Where messages are delivered. Needs an HTTP Signature, and strangers pay.
   - name: admin
+    description: Local only, bound to 127.0.0.1 and unauthenticated. Used by the CLI and the MCP server.
   - name: playground
+    description: The hosted demo API behind the web playground. Shared by all visitors, on Stellar testnet.
 
 paths:
+  /healthz:
+    servers:
+      - url: https://pub402-production.up.railway.app
+        description: Live node
+      - url: https://playground-production-72f043c1.up.railway.app
+        description: Hosted playground
+      - url: http://localhost:8080
+        description: Local playground
+    get:
+      tags: [discovery]
+      operationId: getHealth
+      summary: Liveness check
+      description: Served by both a node and the playground.
+      responses:
+        "200":
+          description: The server is up
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+  /.well-known/webfinger:
+    get:
+      tags: [discovery]
+      operationId: getWebfinger
+      summary: Find an actor from a handle
+      description: Standard WebFinger. Resolves `acct:user@host` to the actor URL.
+      parameters:
+        - name: resource
+          in: query
+          required: true
+          description: The account to look up, as `acct:username@host`
+          schema: { type: string, pattern: '^acct:[^@\s]+@[^@\s]+$' }
+          examples:
+            liveNode: { summary: The live node, value: "acct:pub402@pub402-production.up.railway.app" }
+      responses:
+        "200":
+          description: The resource descriptor
+          content:
+            application/jrd+json:
+              schema: { $ref: "#/components/schemas/WebFinger" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /users/{username}:
+    get:
+      tags: [discovery]
+      operationId: getActor
+      summary: The actor document
+      description: >
+        A standard ActivityPub `Person`. Its profile fields advertise the gate: `Postage policy` is the URL of `/policy`
+        and `Stellar` is the account that receives postage. Send `Accept: application/activity+json`.
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string }, example: pub402 }
+      responses:
+        "200":
+          description: The actor
+          content:
+            application/activity+json:
+              schema: { $ref: "#/components/schemas/Actor" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /users/{username}/followers:
+    get:
+      tags: [discovery]
+      operationId: getFollowers
+      summary: Follower count
+      description: Only `totalItems` is meaningful. Followers are never listed.
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string }, example: pub402 }
+      responses:
+        "200":
+          description: An ActivityPub ordered collection
+          content:
+            application/activity+json:
+              schema: { $ref: "#/components/schemas/Collection" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /users/{username}/outbox:
+    get:
+      tags: [discovery]
+      operationId: getOutbox
+      summary: Outbox
+      description: Always empty. A pub402 node does not publish anything.
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string }, example: pub402 }
+      responses:
+        "200":
+          description: An empty ActivityPub ordered collection
+          content:
+            application/activity+json:
+              schema: { $ref: "#/components/schemas/Collection" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /openapi.json:
+    get:
+      tags: [discovery]
+      operationId: getOpenApiDocument
+      summary: This specification
+      description: Every node serves the document you are reading as JSON.
+      responses:
+        "200":
+          description: The OpenAPI document
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+
   /policy:
     get:
-      tags: [public]
+      tags: [discovery]
       operationId: getPolicy
       summary: Machine-readable postage policy
       responses:
@@ -32,7 +155,7 @@ paths:
 
   /users/{username}/inbox:
     post:
-      tags: [public]
+      tags: [inbox]
       operationId: postInbox
       summary: Deliver an ActivityPub activity
       description: >
@@ -40,16 +163,43 @@ paths:
         a PAYMENT-REQUIRED header, and retry with a PAYMENT-SIGNATURE header.
       parameters:
         - { name: username, in: path, required: true, schema: { type: string } }
+        - name: Signature
+          in: header
+          required: true
+          description: HTTP Signature (draft-cavage, rsa-sha256) over `(request-target) host date digest`
+          schema: { type: string }
+        - name: Digest
+          in: header
+          required: true
+          description: "`SHA-256=` plus the base64 hash of the body"
+          schema: { type: string }
+        - name: Date
+          in: header
+          required: true
+          description: Must be within an hour of the node's clock
+          schema: { type: string }
         - name: PAYMENT-SIGNATURE
           in: header
           required: false
-          description: x402 payment payload, base64 encoded
+          description: x402 payment payload, base64 encoded. Add it when repeating a request that got a 402.
           schema: { type: string }
       requestBody:
         required: true
         content:
           application/activity+json:
             schema: { $ref: "#/components/schemas/Activity" }
+            example:
+              "@context": https://www.w3.org/ns/activitystreams
+              id: https://you.example/activities/1
+              type: Create
+              actor: https://you.example/users/you
+              to: [https://pub402-production.up.railway.app/users/pub402]
+              object:
+                id: https://you.example/notes/1
+                type: Note
+                attributedTo: https://you.example/users/you
+                to: [https://pub402-production.up.railway.app/users/pub402]
+                content: Hello, I would like to talk.
       responses:
         "202":
           description: Accepted
@@ -77,6 +227,9 @@ paths:
         "429": { $ref: "#/components/responses/Error" }
 
   /admin/messages:
+    servers:
+      - url: http://127.0.0.1:4021
+        description: Local admin API of your own node. Never exposed publicly.
     get:
       tags: [admin]
       operationId: listMessages
@@ -94,6 +247,9 @@ paths:
                 items: { $ref: "#/components/schemas/Message" }
 
   /admin/events:
+    servers:
+      - url: http://127.0.0.1:4021
+        description: Local admin API of your own node. Never exposed publicly.
     get:
       tags: [admin]
       operationId: listEvents
@@ -110,6 +266,9 @@ paths:
               schema: { $ref: "#/components/schemas/EventPage" }
 
   /admin/followers:
+    servers:
+      - url: http://127.0.0.1:4021
+        description: Local admin API of your own node. Never exposed publicly.
     get:
       tags: [admin]
       operationId: listFollowers
@@ -123,6 +282,9 @@ paths:
                 items: { $ref: "#/components/schemas/Follower" }
 
   /admin/followers/approve:
+    servers:
+      - url: http://127.0.0.1:4021
+        description: Local admin API of your own node. Never exposed publicly.
     post:
       tags: [admin]
       operationId: approveFollower
@@ -140,6 +302,9 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
 
   /admin/followers/reject:
+    servers:
+      - url: http://127.0.0.1:4021
+        description: Local admin API of your own node. Never exposed publicly.
     post:
       tags: [admin]
       operationId: rejectFollower
@@ -157,6 +322,9 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
 
   /admin/reply:
+    servers:
+      - url: http://127.0.0.1:4021
+        description: Local admin API of your own node. Never exposed publicly.
     post:
       tags: [admin]
       operationId: replyToMessage
@@ -176,6 +344,9 @@ paths:
         "502": { $ref: "#/components/responses/Error" }
 
   /admin/accept:
+    servers:
+      - url: http://127.0.0.1:4021
+        description: Local admin API of your own node. Never exposed publicly.
     post:
       tags: [admin]
       operationId: acceptMessage
@@ -194,6 +365,9 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
 
   /admin/send:
+    servers:
+      - url: http://127.0.0.1:4021
+        description: Local admin API of your own node. Never exposed publicly.
     post:
       tags: [admin]
       operationId: sendMessage
@@ -211,6 +385,11 @@ paths:
               schema: { $ref: "#/components/schemas/SendResult" }
 
   /playground/state:
+    servers:
+      - url: https://playground-production-72f043c1.up.railway.app
+        description: Hosted playground
+      - url: http://localhost:8080
+        description: Local playground
     get:
       tags: [playground]
       operationId: getPlaygroundState
@@ -223,6 +402,11 @@ paths:
               schema: { $ref: "#/components/schemas/PlaygroundState" }
 
   /playground/send:
+    servers:
+      - url: https://playground-production-72f043c1.up.railway.app
+        description: Hosted playground
+      - url: http://localhost:8080
+        description: Local playground
     post:
       tags: [playground]
       operationId: playgroundSend
@@ -232,6 +416,10 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/PlaygroundSendRequest" }
+            examples:
+              friend: { summary: A friend, delivered free, value: { as: carol, text: Hi Odii, it is Carol, max_price: "0" } }
+              seeThe402: { summary: A stranger who refuses to pay, gets the price, value: { as: bot, text: Hello, max_price: "0" } }
+              pays: { summary: A stranger who pays up to 1, value: { as: bot, text: Hello with postage, max_price: "1" } }
       responses:
         "200":
           description: Delivery outcome
@@ -240,6 +428,11 @@ paths:
               schema: { $ref: "#/components/schemas/SendResult" }
 
   /playground/attack:
+    servers:
+      - url: https://playground-production-72f043c1.up.railway.app
+        description: Hosted playground
+      - url: http://localhost:8080
+        description: Local playground
     post:
       tags: [playground]
       operationId: playgroundAttack
@@ -249,6 +442,9 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/AttackRequest" }
+            examples:
+              replay: { summary: Reuse the last payment proof, value: { kind: replay } }
+              spoof: { summary: Forge a friend with the wrong key, value: { kind: spoof } }
       responses:
         "200":
           description: How the node answered
@@ -257,6 +453,11 @@ paths:
               schema: { $ref: "#/components/schemas/ActionResult" }
 
   /playground/follow:
+    servers:
+      - url: https://playground-production-72f043c1.up.railway.app
+        description: Hosted playground
+      - url: http://localhost:8080
+        description: Local playground
     post:
       tags: [playground]
       operationId: playgroundFollow
@@ -269,6 +470,11 @@ paths:
               schema: { $ref: "#/components/schemas/ActionResult" }
 
   /playground/approve:
+    servers:
+      - url: https://playground-production-72f043c1.up.railway.app
+        description: Hosted playground
+      - url: http://localhost:8080
+        description: Local playground
     post:
       tags: [playground]
       operationId: playgroundApprove
@@ -281,6 +487,11 @@ paths:
               schema: { $ref: "#/components/schemas/ActionResult" }
 
   /playground/reply:
+    servers:
+      - url: https://playground-production-72f043c1.up.railway.app
+        description: Hosted playground
+      - url: http://localhost:8080
+        description: Local playground
     post:
       tags: [playground]
       operationId: playgroundReply
@@ -299,6 +510,11 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
 
   /playground/tokens:
+    servers:
+      - url: https://playground-production-72f043c1.up.railway.app
+        description: Hosted playground
+      - url: http://localhost:8080
+        description: Local playground
     post:
       tags: [playground]
       operationId: issuePlaygroundToken
@@ -308,6 +524,7 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/IssueTokenRequest" }
+            example: { code: MYCOIN, icon_url: "https://api.dicebear.com/9.x/shapes/svg?seed=MYCOIN" }
       responses:
         "200":
           description: The new token. Select it with a reset.
@@ -318,6 +535,11 @@ paths:
         "429": { $ref: "#/components/responses/Error" }
 
   /playground/reset:
+    servers:
+      - url: https://playground-production-72f043c1.up.railway.app
+        description: Hosted playground
+      - url: http://localhost:8080
+        description: Local playground
     post:
       tags: [playground]
       operationId: resetPlayground
@@ -327,6 +549,10 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/ResetRequest" }
+            examples:
+              clear: { summary: Just clear the inbox, value: {} }
+              otherToken: { summary: Switch the token, value: { token: PIXEL } }
+              people: { summary: Rename a person, value: { profiles: { carol: { name: Carolina } } } }
       responses:
         "200":
           description: The fresh state
@@ -334,6 +560,38 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PlaygroundState" }
         "429": { $ref: "#/components/responses/Error" }
+
+  /mcp:
+    servers:
+      - url: http://127.0.0.1:4021
+        description: Local admin API of your own node. Never exposed publicly.
+    post:
+      tags: [admin]
+      operationId: postMcp
+      summary: MCP over streamable HTTP
+      description: >
+        A Model Context Protocol server for AI agents, with the tools `inspect_inbox_policy`, `send_paid_note` and `list_messages`.
+        Send JSON-RPC and accept both `application/json` and `text/event-stream`. Add it to Claude Code with
+        `claude mcp add --transport http pub402 http://127.0.0.1:4021/mcp`.
+      parameters:
+        - name: Accept
+          in: header
+          required: true
+          schema: { type: string, default: "application/json, text/event-stream" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/JsonRpcRequest" }
+            examples:
+              listTools: { summary: List the tools, value: { jsonrpc: "2.0", id: 1, method: tools/list, params: {} } }
+              listMessages: { summary: Call a tool, value: { jsonrpc: "2.0", id: 2, method: tools/call, params: { name: list_messages, arguments: { limit: 5 } } } }
+      responses:
+        "200":
+          description: A JSON-RPC response, as a server-sent event
+          content:
+            text/event-stream:
+              schema: { type: string }
 
 components:
   responses:
@@ -693,3 +951,66 @@ components:
             odii: { $ref: "#/components/schemas/ProfileInput" }
             carol: { $ref: "#/components/schemas/ProfileInput" }
             bot: { $ref: "#/components/schemas/ProfileInput" }
+
+    Health:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+
+    WebFinger:
+      type: object
+      required: [subject, links]
+      properties:
+        subject: { type: string, examples: ["acct:pub402@pub402-production.up.railway.app"] }
+        aliases:
+          type: array
+          items: { type: string, format: uri }
+        links:
+          type: array
+          items:
+            type: object
+            required: [rel]
+            properties:
+              rel: { type: string, examples: [self] }
+              type: { type: string, examples: [application/activity+json] }
+              href: { type: string, format: uri }
+
+    Actor:
+      type: object
+      required: [id, type, preferredUsername, inbox]
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uri }
+        type: { type: string, const: Person }
+        preferredUsername: { type: string }
+        name: { type: string }
+        summary: { type: string }
+        inbox: { type: string, format: uri }
+        outbox: { type: string, format: uri }
+        followers: { type: string, format: uri }
+        manuallyApprovesFollowers: { type: boolean }
+        icon: { type: object, additionalProperties: true, description: The avatar image }
+        publicKey: { type: object, additionalProperties: true, description: Used to verify HTTP Signatures }
+        attachment:
+          type: array
+          description: Profile fields. `Postage policy` links to `/policy` and `Stellar` is the receiving account.
+          items: { type: object, additionalProperties: true }
+
+    Collection:
+      type: object
+      required: [type, totalItems]
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uri }
+        type: { type: string, examples: [OrderedCollection] }
+        totalItems: { type: integer, minimum: 0 }
+
+    JsonRpcRequest:
+      type: object
+      required: [jsonrpc, method]
+      properties:
+        jsonrpc: { type: string, const: "2.0" }
+        id: { type: integer }
+        method: { type: string, examples: [tools/list] }
+        params: { type: object, additionalProperties: true }

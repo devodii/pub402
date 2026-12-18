@@ -277,6 +277,94 @@ export const zResetRequest = z.object({
     }).optional()
 });
 
+export const zHealth = z.object({
+    ok: z.boolean()
+});
+
+export const zWebFinger = z.object({
+    subject: z.string(),
+    aliases: z.array(z.url()).optional(),
+    links: z.array(z.object({
+        rel: z.string(),
+        type: z.string().optional(),
+        href: z.url().optional()
+    }))
+});
+
+export const zActor = z.object({
+    id: z.url(),
+    type: z.literal('Person'),
+    preferredUsername: z.string(),
+    name: z.string().optional(),
+    summary: z.string().optional(),
+    inbox: z.url(),
+    outbox: z.url().optional(),
+    followers: z.url().optional(),
+    manuallyApprovesFollowers: z.boolean().optional(),
+    icon: z.record(z.string(), z.unknown()).optional(),
+    publicKey: z.record(z.string(), z.unknown()).optional(),
+    attachment: z.array(z.record(z.string(), z.unknown())).optional()
+});
+
+export const zCollection = z.object({
+    id: z.url().optional(),
+    type: z.string(),
+    totalItems: z.int().gte(0)
+});
+
+export const zJsonRpcRequest = z.object({
+    jsonrpc: z.literal('2.0'),
+    id: z.int().optional(),
+    method: z.string(),
+    params: z.record(z.string(), z.unknown()).optional()
+});
+
+/**
+ * The server is up
+ */
+export const zGetHealthResponse = zHealth;
+
+export const zGetWebfingerQuery = z.object({
+    resource: z.string().regex(/^acct:[^@\s]+@[^@\s]+$/)
+});
+
+/**
+ * The resource descriptor
+ */
+export const zGetWebfingerResponse = zWebFinger;
+
+export const zGetActorPath = z.object({
+    username: z.string()
+});
+
+/**
+ * The actor
+ */
+export const zGetActorResponse = zActor;
+
+export const zGetFollowersPath = z.object({
+    username: z.string()
+});
+
+/**
+ * An ActivityPub ordered collection
+ */
+export const zGetFollowersResponse = zCollection;
+
+export const zGetOutboxPath = z.object({
+    username: z.string()
+});
+
+/**
+ * An empty ActivityPub ordered collection
+ */
+export const zGetOutboxResponse = zCollection;
+
+/**
+ * The OpenAPI document
+ */
+export const zGetOpenApiDocumentResponse = z.record(z.string(), z.unknown());
+
 /**
  * The policy
  */
@@ -285,6 +373,9 @@ export const zGetPolicyResponse = zPolicy;
 export const zPostInboxBody = zActivity;
 
 export const zPostInboxHeaders = z.object({
+    Signature: z.string(),
+    Digest: z.string(),
+    Date: z.string(),
     'PAYMENT-SIGNATURE': z.string().optional()
 });
 
@@ -404,3 +495,14 @@ export const zResetPlaygroundBody = zResetRequest;
  * The fresh state
  */
 export const zResetPlaygroundResponse = zPlaygroundState;
+
+export const zPostMcpBody = zJsonRpcRequest;
+
+export const zPostMcpHeaders = z.object({
+    Accept: z.string().default('application/json, text/event-stream')
+});
+
+/**
+ * A JSON-RPC response, as a server-sent event
+ */
+export const zPostMcpResponse = z.string();
