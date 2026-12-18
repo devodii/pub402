@@ -15,9 +15,11 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/cli/index.js ${PUB402_COMMAND:-start}",
     "typecheck": "tsc --noEmit",
-    "generate": "openapi-ts",
+    "generate": "openapi-ts && openapi-ts -f openapi-ts.web.config.ts",
     "test": "vitest run",
-    "demo": "tsx src/cli/index.ts demo"
+    "demo": "tsx src/cli/index.ts demo",
+    "web": "pnpm --filter pub402-web dev",
+    "web:build": "pnpm --filter pub402-web build"
   },
   "dependencies": {
     "@fedify/fedify": "2.4.6",
