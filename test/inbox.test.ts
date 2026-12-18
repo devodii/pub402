@@ -67,10 +67,10 @@ const message = (from: TestNode) =>
     object: new Note({ id: new URL(`${from.url}/notes/${randomUUID()}`), attribution: new URL(from.actor), to: new URL(odii.actor), content: "hello" }),
   });
 
-async function deliver(from: TestNode, activity: Create, headers: Record<string, string> = {}): Promise<Response> {
+async function deliver(from: TestNode, activity: Create, headers: Record<string, string> = {}, to = inbox()): Promise<Response> {
   const context = from.context.federation.createContext(new URL(from.url), undefined);
   const [key] = await context.getActorKeyPairs(from.name);
-  const request = new Request(inbox(), {
+  const request = new Request(to, {
     method: "POST",
     headers: { "content-type": "application/activity+json", ...headers },
     body: JSON.stringify(await activity.toJsonLd()),
@@ -112,6 +112,12 @@ describe("inbox gate", () => {
     expect(forgedResponse.status).toBe(401);
     expect(forgedResponse.headers.get("PAYMENT-REQUIRED")).toBeNull();
     expect(unsigned.status).not.toBe(402);
+    expect(stored()).toHaveLength(0);
+  });
+
+  it("has no second door: a shared inbox would let strangers skip the gate", async () => {
+    const response = await deliver(bot, message(bot), {}, `${odii.url}/inbox`);
+    expect(response.status).toBe(404);
     expect(stored()).toHaveLength(0);
   });
 
