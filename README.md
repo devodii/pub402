@@ -4,17 +4,19 @@ Spam protection with a price, built on open web standards.
 
 pub402 is an ActivityPub inbox gated by [x402](https://www.x402.org) payments on Stellar. People you trust message you for free. Strangers and AI agents get a `402 Payment Required` and pay a small postage on Stellar before the message is accepted. If you reply, the postage is refunded.
 
+An excerpt of what `pnpm demo` prints (the full run has 13 steps):
+
 ```
- 5. bot (a stranger) messages alice with a max price of 0
-     402 Payment Required, price 0.05 TUSD, nothing paid
- 6. bot messages alice again with a max price of 1 and pays
-     202 Accepted, paid 0.05 TUSD, tx f4b1125172ce82362874a89c5afab8fdc5726f766dea56b3deb6eb8b952349d3
- 8. Replaying the first payment proof on a new message
-     402 rejected: payment_replayed
- 9. Spoofing carol with the wrong signing key
-     401 rejected, no 402 was offered
-12. alice replies to the paid message and the postage is refunded
-     reply delivered, refunded 0.05 TUSD, tx 8f6cebb33f220750239644fe050d75e54508956b27c0d75b6ac9bdab5ad02744
+1. A stranger messages alice and offers to pay at most 0
+   402 Payment Required, price 0.05 TUSD, nothing paid
+2. The stranger tries again with a max price of 1
+   202 Accepted, paid 0.05 TUSD, tx f4b1...49d3
+3. Someone replays that payment proof on a new message
+   402 rejected: payment_replayed
+4. Someone spoofs carol with the wrong signing key
+   401 rejected, no 402 was offered
+5. alice replies to the paid message
+   refunded 0.05 TUSD, tx 8f6c...2744
 ```
 
 ## What it is
