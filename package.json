@@ -20,7 +20,8 @@
     "typecheck": "pnpm build:api && tsc --noEmit && pnpm --filter pub402-web exec tsc --noEmit",
     "start": "node dist/cli/index.js ${PUB402_COMMAND:-start}",
     "playground": "tsx src/cli/index.ts playground",
-    "web": "pnpm --filter pub402-web dev"
+    "web": "pnpm --filter pub402-web dev",
+    "test": "pnpm build:api && vitest run"
   },
   "dependencies": {
     "@fedify/fedify": "2.4.6",
