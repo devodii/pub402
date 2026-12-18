@@ -5,3 +5,4 @@ packages:
 allowBuilds:
   esbuild: false
   "@parcel/watcher": false
+  "@scarf/scarf": false
