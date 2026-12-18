@@ -45,7 +45,7 @@ export function buildFederation(node: Omit<AppContext, "federation">): Federatio
   federation.setOutboxDispatcher("/users/{identifier}/outbox", () => ({ items: [] })).setCounter(() => 0);
 
   federation
-    .setInboxListeners("/users/{identifier}/inbox", "/inbox")
+    .setInboxListeners("/users/{identifier}/inbox")
     .withIdempotency("per-inbox")
     .onError((_ctx, error) => console.error("inbox listener failed:", error))
     .on(Follow, async (ctx, follow) => {
