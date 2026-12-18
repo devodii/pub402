@@ -50,14 +50,15 @@ export async function send(node: SenderContext, input: SendInput, hooks: SendHoo
     }),
   });
   const body = JSON.stringify(await create.toJsonLd({ contextLoader: ctx.contextLoader }));
-  const [{ keyId }] = await ctx.getActorKeyPairs(username);
+  const [key] = await ctx.getActorKeyPairs(username);
+  if (!key) return failed("this node has no signing key");
   const deliver = async (extraHeaders: Readonly<Record<string, string>> = {}) => {
     const request = new Request(recipient.inboxId as URL, {
       method: "POST",
       headers: { "content-type": "application/activity+json", ...extraHeaders },
       body,
     });
-    return fetch(await signRequest(request, node.keys.privateKey, keyId));
+    return fetch(await signRequest(request, node.keys.privateKey, key.keyId));
   };
 
   const first = await deliver();
