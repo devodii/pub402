@@ -18,8 +18,8 @@
   --info: 212 90% 48%;
   --radius: 0.7rem;
   --shadow: 0 1px 2px hsl(250 30% 10% / 0.05), 0 8px 24px -8px hsl(250 30% 10% / 0.12);
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 :root[data-theme="dark"] {

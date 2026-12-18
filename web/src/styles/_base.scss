@@ -18,12 +18,13 @@ body {
   font-family: var(--sans);
   font-size: 15px;
   line-height: 1.55;
+  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 h1, h2, h3, p { margin: 0; }
-h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.1; }
+h1, h2, h3 { letter-spacing: -0.035em; line-height: 1.05; font-weight: 700; }
 a { color: inherit; text-underline-offset: 3px; }
 img { display: block; max-width: 100%; }
 code { font-family: var(--mono); font-size: 0.9em; }

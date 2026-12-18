@@ -2,6 +2,8 @@ import * as React from "react";
 import * as ReactDOM from "react-dom/client";
 import { App } from "./App";
 import { client } from "./api/client.gen";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import "./styles/main.scss";
 
 client.setConfig({ baseUrl: import.meta.env.VITE_PLAYGROUND_URL });
