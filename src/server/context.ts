@@ -5,6 +5,7 @@ import { loadOrCreateKeyPair, type KeyPair } from "../ap/keys.js";
 import { formatHandle } from "../ap/webfinger.js";
 import { resolveAsset, type Config, type ResolvedAsset } from "../config/schema.js";
 import { parseAmount } from "../pay/amounts.js";
+import { STELLAR_SECRET_ENV } from "../pay/secret.js";
 import type { Facilitator } from "../pay/facilitator.js";
 import { ReplayGuard } from "../pay/replay.js";
 import { PostageGate } from "../pay/x402.js";
@@ -23,17 +24,19 @@ export interface AppContext {
   readonly replay: ReplayGuard;
   readonly asset: ResolvedAsset;
   readonly pricing: PricingPolicy;
+  readonly stellarSecret: string | undefined;
   readonly now: () => Date;
 }
 
 export interface ContextOptions {
   readonly facilitator: Facilitator;
+  readonly stellarSecret?: string;
   readonly now?: () => Date;
 }
 
 export async function createContext(
   config: Config,
-  { facilitator, now = () => new Date() }: ContextOptions,
+  { facilitator, stellarSecret = process.env[STELLAR_SECRET_ENV], now = () => new Date() }: ContextOptions,
 ): Promise<AppContext> {
   const identity = localIdentity(config);
   const asset = resolveAsset(config.stellar);
@@ -59,6 +62,7 @@ export async function createContext(
     store,
     gate,
     asset,
+    stellarSecret,
     now,
     fetcher: createActorFetcher({
       store,

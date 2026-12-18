@@ -6,7 +6,7 @@ import { buildCreateNote } from "../ap/activities.js";
 import { deliver } from "../ap/deliver.js";
 import { resolveHandle } from "../ap/webfinger.js";
 import { fromBaseUnits, parseAmount, toBaseUnits } from "../pay/amounts.js";
-import { STELLAR_SECRET_ENV } from "../pay/refund.js";
+import { STELLAR_SECRET_ENV } from "../pay/secret.js";
 import { PAYMENT_RESPONSE_HEADER } from "../pay/x402.js";
 import type { AppContext } from "../server/context.js";
 
@@ -22,11 +22,15 @@ export type SendResult =
   | { readonly status: "refused_price"; readonly price: string }
   | { readonly status: "failed"; readonly reason: string; readonly price?: string };
 
-type SenderContext = Pick<AppContext, "config" | "identity" | "keys" | "fetcher" | "asset">;
+type SenderContext = Pick<AppContext, "config" | "identity" | "keys" | "fetcher" | "asset" | "stellarSecret">;
 
 const failed = (reason: string, price?: string): SendResult => ({ status: "failed", reason, ...(price ? { price } : {}) });
 
-export async function send(context: SenderContext, input: SendInput): Promise<SendResult> {
+export interface SendHooks {
+  readonly onPaymentHeaders?: (headers: Readonly<Record<string, string>>) => void;
+}
+
+export async function send(context: SenderContext, input: SendInput, hooks: SendHooks = {}): Promise<SendResult> {
   const { decimals } = context.asset;
   const maxPrice = parseAmount(input.maxPrice, decimals);
   const recipient = await context.fetcher.fetchActor(await resolveHandle(input.to));
@@ -49,7 +53,7 @@ export async function send(context: SenderContext, input: SendInput): Promise<Se
   if (first.status === 202) return { status: "delivered_free" };
   if (first.status !== 402) return failed(`inbox answered ${first.status}: ${first.text}`);
 
-  const secret = process.env[STELLAR_SECRET_ENV];
+  const { stellarSecret: secret } = context;
   const paymentRequired = new x402HTTPClient(new x402Client()).getPaymentRequiredResponse(
     (name) => first.headers.get(name),
     first.text ? JSON.parse(first.text) : undefined,
@@ -73,6 +77,7 @@ export async function send(context: SenderContext, input: SendInput): Promise<Se
     await payer.createPaymentPayload(paymentRequired),
   );
 
+  hooks.onPaymentHeaders?.(paymentHeaders);
   const paid = await delivery(paymentHeaders);
   if (paid.status !== 202) return failed(`payment was not accepted (${paid.status}): ${paid.text}`, price.toFixed());
 

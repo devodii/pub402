@@ -5,8 +5,7 @@ import type { AppContext } from "../server/context.js";
 import { record } from "../server/context.js";
 import type { Message, Refund } from "../store/store.js";
 import { parseAmount } from "./amounts.js";
-
-export const STELLAR_SECRET_ENV = "PUB402_STELLAR_SECRET";
+import { STELLAR_SECRET_ENV } from "./secret.js";
 
 const inFlight = new Map<string, Promise<Refund>>();
 
@@ -17,7 +16,7 @@ async function sendRefund(context: AppContext, message: Message): Promise<Refund
   const now = context.now();
   if (!message.paid || !receipt) return skipped("message_was_free", now);
 
-  const secret = process.env[STELLAR_SECRET_ENV];
+  const secret = context.stellarSecret;
   if (!secret) return skipped(`${STELLAR_SECRET_ENV} is not set`, now);
 
   const owner = Keypair.fromSecret(secret);
