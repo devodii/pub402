@@ -1,0 +1,468 @@
+openapi: 3.1.0
+info:
+  title: pub402
+  version: 0.1.0
+  description: >
+    An ActivityPub inbox gated by x402 payments on Stellar. Trusted senders are free. Strangers receive
+    402 Payment Required and pay postage, which is refunded when the owner replies.
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:4020
+    description: Public node
+  - url: http://127.0.0.1:4021
+    description: Local admin API, never exposed publicly
+tags:
+  - name: public
+  - name: admin
+
+paths:
+  /policy:
+    get:
+      tags: [public]
+      operationId: getPolicy
+      summary: Machine-readable postage policy
+      responses:
+        "200":
+          description: The policy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Policy" }
+
+  /users/{username}/inbox:
+    post:
+      tags: [public]
+      operationId: postInbox
+      summary: Deliver an ActivityPub activity
+      description: >
+        Requests must carry a valid HTTP Signature. Strangers posting a Create of a Note receive 402 with
+        a PAYMENT-REQUIRED header, and retry with a PAYMENT-SIGNATURE header.
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+        - name: PAYMENT-SIGNATURE
+          in: header
+          required: false
+          description: x402 payment payload, base64 encoded
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/activity+json:
+            schema: { $ref: "#/components/schemas/Activity" }
+      responses:
+        "202":
+          description: Accepted
+          headers:
+            PAYMENT-RESPONSE:
+              description: x402 settlement response, base64 encoded. Present when postage was paid.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InboxAccepted" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "402":
+          description: Payment required
+          headers:
+            PAYMENT-REQUIRED:
+              description: x402 payment requirements, base64 encoded
+              required: true
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentRequired" }
+        "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /admin/messages:
+    get:
+      tags: [admin]
+      operationId: listMessages
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 20 }
+      responses:
+        "200":
+          description: Newest messages first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Message" }
+
+  /admin/events:
+    get:
+      tags: [admin]
+      operationId: listEvents
+      parameters:
+        - name: after
+          in: query
+          description: Index of the first event to return
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Events from the given index
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventPage" }
+
+  /admin/followers:
+    get:
+      tags: [admin]
+      operationId: listFollowers
+      responses:
+        "200":
+          description: Pending and approved followers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Follower" }
+
+  /admin/followers/approve:
+    post:
+      tags: [admin]
+      operationId: approveFollower
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HandleRequest" }
+      responses:
+        "200":
+          description: Approved, with the Accept delivery outcome
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApproveResponse" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /admin/followers/reject:
+    post:
+      tags: [admin]
+      operationId: rejectFollower
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HandleRequest" }
+      responses:
+        "200":
+          description: Rejected
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RejectResponse" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /admin/reply:
+    post:
+      tags: [admin]
+      operationId: replyToMessage
+      description: Delivers a reply, then refunds the postage if the message was paid and refunds are enabled.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReplyRequest" }
+      responses:
+        "200":
+          description: Reply delivered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReplyResponse" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+
+  /admin/accept:
+    post:
+      tags: [admin]
+      operationId: acceptMessage
+      description: Refunds a paid message without replying.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MessageRequest" }
+      responses:
+        "200":
+          description: Refund outcome
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AcceptResponse" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /admin/send:
+    post:
+      tags: [admin]
+      operationId: sendMessage
+      description: Sends a note as this node, paying postage if the recipient requires it and the price is within max_price.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SendRequest" }
+      responses:
+        "200":
+          description: Delivery outcome
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SendResult" }
+
+components:
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  schemas:
+    Amount:
+      type: string
+      pattern: '^\d+(\.\d+)?$'
+      description: Decimal amount in units of the asset, for example "0.05"
+      examples: ["0.05"]
+
+    Handle:
+      type: string
+      pattern: '^@[^@\s]+@[^@\s]+$'
+      examples: ["@alice@example.com"]
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        reason: { type: string }
+
+    Activity:
+      type: object
+      required: [id, type, actor]
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uri }
+        type: { type: string, enum: [Create, Follow, Undo, Accept, Reject, Delete] }
+        actor: { type: string, format: uri }
+        object: {}
+
+    InboxAccepted:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+        message_id: { type: string }
+
+    PaymentRequired:
+      type: object
+      required: [error, price, asset, policy, refund_on_reply]
+      properties:
+        error: { type: string, const: payment_required }
+        reason:
+          type: string
+          enum: [payment_required, payment_invalid, payment_replayed, payment_too_small]
+        price: { $ref: "#/components/schemas/Amount" }
+        asset: { type: string, examples: ["USDC"] }
+        policy: { type: string, format: uri }
+        refund_on_reply: { type: boolean }
+
+    Policy:
+      type: object
+      required: [version, actor, handle, network, asset, pay_to, postage, free, refund, accepts]
+      properties:
+        version: { type: integer, const: 1 }
+        actor: { type: string, format: uri }
+        handle: { $ref: "#/components/schemas/Handle" }
+        network: { type: string, enum: ["stellar:testnet", "stellar:pubnet"] }
+        asset:
+          type: object
+          required: [code, contract, decimals]
+          properties:
+            code: { type: string }
+            contract: { type: string }
+            decimals: { type: integer }
+        pay_to: { type: string }
+        postage:
+          type: object
+          required: [base, surge]
+          properties:
+            base: { $ref: "#/components/schemas/Amount" }
+            surge:
+              type: object
+              required: [window_seconds, multiplier, max]
+              properties:
+                window_seconds: { type: integer }
+                multiplier: { type: integer }
+                max: { $ref: "#/components/schemas/Amount" }
+        free:
+          type: object
+          required: [following, approved_followers, domains]
+          properties:
+            following: { type: boolean }
+            approved_followers: { type: boolean }
+            domains: { type: integer, description: Count only, the list is never exposed }
+        refund:
+          type: object
+          required: [on_reply, percent]
+          properties:
+            on_reply: { type: boolean }
+            percent: { type: integer, minimum: 0, maximum: 100 }
+        accepts:
+          type: array
+          items: { type: string }
+
+    Receipt:
+      type: object
+      required: [amount, asset, payer, tx_hash, settled_at]
+      properties:
+        amount: { $ref: "#/components/schemas/Amount" }
+        asset: { type: string }
+        payer: { type: string }
+        tx_hash: { type: string }
+        settled_at: { type: string, format: date-time }
+
+    Refund:
+      oneOf:
+        - type: object
+          required: [status, tx_hash, amount, refunded_at]
+          properties:
+            status: { type: string, const: refunded }
+            tx_hash: { type: string }
+            amount: { $ref: "#/components/schemas/Amount" }
+            refunded_at: { type: string, format: date-time }
+        - type: object
+          required: [status, reason, skipped_at]
+          properties:
+            status: { type: string, const: skipped }
+            reason: { type: string }
+            skipped_at: { type: string, format: date-time }
+
+    Message:
+      type: object
+      required: [id, activity_id, object_id, from_actor, from_handle, content, received_at, paid]
+      properties:
+        id: { type: string, examples: ["m_1a2b3c4d"] }
+        activity_id: { type: string }
+        object_id: { type: string }
+        from_actor: { type: string, format: uri }
+        from_handle: { $ref: "#/components/schemas/Handle" }
+        content: { type: string }
+        received_at: { type: string, format: date-time }
+        paid: { type: boolean }
+        receipt: { $ref: "#/components/schemas/Receipt" }
+        replied_at: { type: string, format: date-time }
+        refund: { $ref: "#/components/schemas/Refund" }
+
+    Follower:
+      type: object
+      required: [actor, inbox, state, requested_at, follow_activity_id]
+      properties:
+        actor: { type: string, format: uri }
+        inbox: { type: string, format: uri }
+        state: { type: string, enum: [pending, approved] }
+        requested_at: { type: string, format: date-time }
+        approved_at: { type: string, format: date-time }
+        follow_activity_id: { type: string }
+
+    InboxEvent:
+      type: object
+      required: [ts, type, actor, handle]
+      properties:
+        ts: { type: string, format: date-time }
+        type:
+          type: string
+          enum:
+            [accepted_free, accepted_paid, challenged, rejected, follow_requested, follow_approved, replied, refunded, refund_skipped, ignored]
+        actor: { type: string }
+        handle: { type: string }
+        price: { $ref: "#/components/schemas/Amount" }
+        asset: { type: string }
+        tx_hash: { type: string }
+        message_id: { type: string }
+        reason: { type: string }
+
+    EventPage:
+      type: object
+      required: [next, events]
+      properties:
+        next: { type: integer, description: Pass as `after` to read newer events }
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/InboxEvent" }
+
+    HandleRequest:
+      type: object
+      required: [handle]
+      properties:
+        handle: { $ref: "#/components/schemas/Handle" }
+
+    MessageRequest:
+      type: object
+      required: [message_id]
+      properties:
+        message_id: { type: string, minLength: 1 }
+
+    ReplyRequest:
+      type: object
+      required: [message_id, text]
+      properties:
+        message_id: { type: string, minLength: 1 }
+        text: { type: string, minLength: 1 }
+
+    SendRequest:
+      type: object
+      required: [to, text, max_price]
+      properties:
+        to: { $ref: "#/components/schemas/Handle" }
+        text: { type: string, minLength: 1 }
+        max_price: { $ref: "#/components/schemas/Amount" }
+
+    ApproveResponse:
+      type: object
+      required: [approved, accept_delivered]
+      properties:
+        approved: { type: boolean }
+        accept_delivered: { type: boolean }
+
+    RejectResponse:
+      type: object
+      required: [rejected]
+      properties:
+        rejected: { type: boolean }
+
+    ReplyResponse:
+      type: object
+      required: [replied]
+      properties:
+        replied: { type: boolean }
+        refund: { $ref: "#/components/schemas/Refund" }
+
+    AcceptResponse:
+      type: object
+      required: [refund]
+      properties:
+        refund: { $ref: "#/components/schemas/Refund" }
+
+    SendResult:
+      oneOf:
+        - type: object
+          required: [status]
+          properties:
+            status: { type: string, const: delivered_free }
+        - type: object
+          required: [status, price, txHash]
+          properties:
+            status: { type: string, const: delivered_paid }
+            price: { $ref: "#/components/schemas/Amount" }
+            txHash: { type: string }
+        - type: object
+          required: [status, price]
+          properties:
+            status: { type: string, const: refused_price }
+            price: { $ref: "#/components/schemas/Amount" }
+        - type: object
+          required: [status, reason]
+          properties:
+            status: { type: string, const: failed }
+            reason: { type: string }
+            price: { $ref: "#/components/schemas/Amount" }
