@@ -22,6 +22,7 @@ jobs:
       - name: Generated code matches the openapi spec
         run: pnpm generate && git diff --exit-code packages/api/src
       - run: pnpm typecheck
+      - run: pnpm test
       - run: pnpm build
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3

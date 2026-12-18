@@ -63,7 +63,7 @@ services:
   check:
     profiles: [tools]
     image: pub402
-    command: sh -c "pnpm typecheck && pnpm build:web"
+    command: sh -c "pnpm typecheck && pnpm test && pnpm build:web"
 
 volumes:
   playground-data:
