@@ -3,6 +3,7 @@ import { federation } from "@fedify/hono";
 import { serve } from "@hono/node-server";
 import { Hono, type ErrorHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import type { ErrorResponse } from "@pub402/api";
 import type { AppContext } from "./context.js";
@@ -19,6 +20,7 @@ const onError: ErrorHandler = (error, c) => {
 
 export const createPublicApp = (context: AppContext) =>
   new Hono()
+    .use(cors({ origin: "*", allowMethods: ["GET", "OPTIONS"] }))
     .route("/", publicRoutes(context))
     .post(
       "/users/:identifier/inbox",
