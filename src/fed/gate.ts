@@ -12,6 +12,15 @@ import { hasId, senderOf } from "./sender.js";
 
 const HOUR_MS = 3_600_000;
 
+export function currentPostage(node: AppContext, domain: string): BigNumber {
+  const paidAt = node.store.messages
+    .values()
+    .flatMap(({ paid, receipt, from_actor }) =>
+      paid && receipt && new URL(from_actor).host === domain ? [new Date(receipt.settled_at)] : [],
+    );
+  return currentPrice(node.pricing, paidAt, node.now());
+}
+
 export const inboxGate =
   (node: AppContext): Handler =>
   async (c) => {
@@ -61,12 +70,7 @@ export const inboxGate =
     }
     if (!(activity instanceof Create)) return forward();
 
-    const paidAt = node.store.messages
-      .values()
-      .flatMap(({ paid, receipt, from_actor }) =>
-        paid && receipt && new URL(from_actor).host === sender.domain ? [new Date(receipt.settled_at)] : [],
-      );
-    const price = currentPrice(node.pricing, paidAt, node.now());
+    const price = currentPostage(node, sender.domain);
 
     const reading = trust === "stranger" ? node.gate.readPayment(c.req.header(PAYMENT_SIGNATURE_HEADER)) : { kind: "none" as const };
     const proof: PaymentProof =

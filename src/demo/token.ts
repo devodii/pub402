@@ -60,6 +60,9 @@ export async function issueDemoToken({ issuer, holders, distribute }: IssueInput
   return { code: asset.code, issuer: issuer.publicKey(), contract: asset.contractId(Networks.TESTNET), asset };
 }
 
+export const sendToken = (issuer: Keypair, token: DemoToken, to: string, amount: string): Promise<string> =>
+  submitClassic(issuer, [Operation.payment({ destination: to, asset: token.asset, amount })]);
+
 export async function balanceOf(publicKey: string, token: DemoToken): Promise<string> {
   const account = await getHorizonClient(NETWORK).loadAccount(publicKey);
   const balance = account.balances.find(
