@@ -29,13 +29,14 @@ async function submitClassic(source: Keypair, operations: xdr.Operation[]): Prom
 }
 
 export interface IssueInput {
+  readonly code: string;
   readonly issuer: Keypair;
   readonly holders: readonly Keypair[];
   readonly distribute: { readonly to: Keypair; readonly amount: string };
 }
 
-export async function issueDemoToken({ issuer, holders, distribute }: IssueInput): Promise<DemoToken> {
-  const asset = new Asset("TUSD", issuer.publicKey());
+export async function issueDemoToken({ code, issuer, holders, distribute }: IssueInput): Promise<DemoToken> {
+  const asset = new Asset(code, issuer.publicKey());
   await Promise.all(holders.map((holder) => submitClassic(holder, [Operation.changeTrust({ asset })])));
   await submitClassic(issuer, [
     Operation.payment({ destination: distribute.to.publicKey(), asset, amount: distribute.amount }),

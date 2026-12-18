@@ -57,7 +57,7 @@ export async function runDemo(): Promise<number> {
     }, true);
 
     const token = await step("Issuing the demo token TUSD and deploying its asset contract", async () => {
-      const issued = await issueDemoToken({ issuer, holders: [alice, bot], distribute: { to: bot, amount: "10" } });
+      const issued = await issueDemoToken({ code: "TUSD", issuer, holders: [alice, bot], distribute: { to: bot, amount: "10" } });
       say(`TUSD contract ${issued.contract}`);
       say("TUSD is a demo token, not USDC. bot holds 10 TUSD.");
       return issued;

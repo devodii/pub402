@@ -25,6 +25,17 @@ export interface DemoNodes {
   readonly bot: DemoNode;
 }
 
+export interface Profile {
+  readonly name: string;
+  readonly avatar_url: string;
+}
+
+export type Profiles = Record<"alice" | "carol" | "bot", Profile>;
+
+export const defaultProfiles: Profiles = Object.fromEntries(
+  ["alice", "carol", "bot"].map((name) => [name, { name, avatar_url: `https://api.dicebear.com/9.x/notionists/svg?seed=${name}` }]),
+) as Profiles;
+
 export interface Accounts {
   readonly issuer: Keypair;
   readonly alice: Keypair;
@@ -32,11 +43,11 @@ export interface Accounts {
   readonly bot: Keypair;
 }
 
-async function startDemoNode(name: string, port: number, token: DemoToken, owner: Keypair, dataDir: string, following: string[]): Promise<DemoNode> {
+async function startDemoNode(name: string, port: number, token: DemoToken, owner: Keypair, dataDir: string, following: string[], profile: Profile): Promise<DemoNode> {
   const url = `http://localhost:${port}`;
   const config = configSchema.parse({
     version: 1,
-    actor: { username: name, name, summary: `${name} on the pub402 demo` },
+    actor: { username: name, name: profile.name, summary: `${name} on the pub402 demo`, icon_url: profile.avatar_url },
     server: { public_url: url, port, admin_port: port + 10, data_dir: join(dataDir, name) },
     stellar: {
       network: "stellar:testnet",
@@ -55,12 +66,12 @@ async function startDemoNode(name: string, port: number, token: DemoToken, owner
   return { name, node: await startNode(context), url, actor: `${url}/users/${name}`, adminPort: config.server.admin_port };
 }
 
-export async function startNodes(token: DemoToken, accounts: Accounts, dataDir: string): Promise<DemoNodes> {
+export async function startNodes(token: DemoToken, accounts: Accounts, dataDir: string, profiles: Profiles = defaultProfiles): Promise<DemoNodes> {
   process.env["PUB402_ALLOW_PRIVATE_HOSTS"] = "1";
   const [alice, carol, bot] = await Promise.all([
-    startDemoNode("alice", 4030, token, accounts.alice, dataDir, ["@carol@localhost:4031"]),
-    startDemoNode("carol", 4031, token, accounts.carol, dataDir, ["@alice@localhost:4030"]),
-    startDemoNode("bot", 4032, token, accounts.bot, dataDir, ["@alice@localhost:4030"]),
+    startDemoNode("alice", 4030, token, accounts.alice, dataDir, ["@carol@localhost:4031"], profiles.alice),
+    startDemoNode("carol", 4031, token, accounts.carol, dataDir, ["@alice@localhost:4030"], profiles.carol),
+    startDemoNode("bot", 4032, token, accounts.bot, dataDir, ["@alice@localhost:4030"], profiles.bot),
   ]);
   return { alice, carol, bot };
 }

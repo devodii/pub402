@@ -5,49 +5,72 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { ActionResult, PlaygroundState } from "../api/generated/index.js";
-import { zPlaygroundAttackBody, zPlaygroundReplyBody, zPlaygroundSendBody } from "../api/generated/zod.gen.js";
+import type { ActionResult, PlaygroundState, Token } from "../api/generated/index.js";
+import {
+  zIssuePlaygroundTokenBody,
+  zPlaygroundAttackBody,
+  zPlaygroundReplyBody,
+  zPlaygroundSendBody,
+  zResetPlaygroundBody,
+} from "../api/generated/zod.gen.js";
 import { createAdminClient, unwrap } from "../client/admin.js";
 import { send } from "../client/send.js";
-import { currentPostage } from "../fed/gate.js";
 import { balanceOf, fundWithFriendbot, issueDemoToken, sendToken, type DemoToken } from "../demo/token.js";
-import { botFollowsAlice, replayPayment, spoofCarol, startNodes, type Accounts, type DemoNodes } from "../demo/world.js";
+import { botFollowsAlice, defaultProfiles, replayPayment, spoofCarol, startNodes, type Accounts, type DemoNodes, type Profiles } from "../demo/world.js";
+import { currentPostage } from "../fed/gate.js";
 
 const PORT = Number(process.env["PORT"] ?? 8080);
 const DATA_DIR = process.env["PLAYGROUND_DATA_DIR"] ?? "./data/playground";
-const ORIGINS = (process.env["ALLOWED_ORIGINS"] ?? "https://devodii.github.io,http://localhost:8000").split(",");
-const REQUESTS_PER_MINUTE = 60;
-const RESET_COOLDOWN_MS = 15_000;
-const BOT_LOW_WATER = "6";
+const ORIGINS = (process.env["ALLOWED_ORIGINS"] ?? "https://devodii.github.io,http://localhost:5173").split(",");
+const REQUESTS_PER_MINUTE = 90;
+const RESET_COOLDOWN_MS = 8_000;
+const MAX_CUSTOM_TOKENS = 25;
+const BOT_LOW_WATER = 6;
 const BOT_REFILL = "100";
+const PRESETS = ["TUSD", "PIXEL", "BEANS"];
+
+const iconFor = (code: string): string => `https://api.dicebear.com/9.x/shapes/svg?seed=${code}`;
 
 interface Cache {
   readonly secrets: Record<keyof Accounts, string>;
-  readonly token: { readonly code: string; readonly issuer: string; readonly contract: string };
+  readonly tokens: Token[];
 }
 
-async function loadOrCreateWorld(): Promise<{ accounts: Accounts; token: DemoToken }> {
-  const cachePath = join(DATA_DIR, "assets.json");
-  await mkdir(DATA_DIR, { recursive: true });
-  const cached = await readFile(cachePath, "utf8").then((text) => JSON.parse(text) as Cache, () => undefined);
-  if (cached) {
-    const { secrets, token } = cached;
-    return {
-      accounts: { issuer: Keypair.fromSecret(secrets.issuer), alice: Keypair.fromSecret(secrets.alice), carol: Keypair.fromSecret(secrets.carol), bot: Keypair.fromSecret(secrets.bot) },
-      token: { ...token, asset: new Asset(token.code, token.issuer) },
-    };
-  }
+const cachePath = join(DATA_DIR, "assets.json");
+await mkdir(DATA_DIR, { recursive: true });
 
-  const accounts: Accounts = { issuer: Keypair.random(), alice: Keypair.random(), carol: Keypair.random(), bot: Keypair.random() };
-  await Promise.all([accounts.issuer, accounts.alice, accounts.bot].map((account) => fundWithFriendbot(account.publicKey())));
-  const token = await issueDemoToken({ issuer: accounts.issuer, holders: [accounts.alice, accounts.bot], distribute: { to: accounts.bot, amount: BOT_REFILL } });
-  const secrets = Object.fromEntries(Object.entries(accounts).map(([name, account]) => [name, account.secret()])) as Cache["secrets"];
-  await writeFile(cachePath, JSON.stringify({ secrets, token: { code: token.code, issuer: token.issuer, contract: token.contract } } satisfies Cache), { mode: 0o600 });
-  return { accounts, token };
+const cached = await readFile(cachePath, "utf8").then((text) => JSON.parse(text) as Cache, () => undefined);
+const accounts: Accounts = cached
+  ? Object.fromEntries(Object.entries(cached.secrets).map(([name, secret]) => [name, Keypair.fromSecret(secret)])) as unknown as Accounts
+  : { issuer: Keypair.random(), alice: Keypair.random(), carol: Keypair.random(), bot: Keypair.random() };
+const tokens: Token[] = cached?.tokens ?? [];
+
+const save = () =>
+  writeFile(
+    cachePath,
+    JSON.stringify({
+      secrets: { issuer: accounts.issuer.secret(), alice: accounts.alice.secret(), carol: accounts.carol.secret(), bot: accounts.bot.secret() },
+      tokens,
+    } satisfies Cache),
+    { mode: 0o600 },
+  );
+
+async function issue(code: string, icon_url: string, preset: boolean): Promise<Token> {
+  const issued = await issueDemoToken({ code, issuer: accounts.issuer, holders: [accounts.alice, accounts.bot], distribute: { to: accounts.bot, amount: BOT_REFILL } });
+  const token: Token = { code, issuer: issued.issuer, contract: issued.contract, icon_url, preset };
+  tokens.push(token);
+  await save();
+  return token;
 }
 
-const { accounts, token } = await loadOrCreateWorld();
+if (!cached) await Promise.all([accounts.issuer, accounts.alice, accounts.bot].map((account) => fundWithFriendbot(account.publicKey())));
+for (const code of PRESETS) if (!tokens.some((token) => token.code === code)) await issue(code, iconFor(code), true);
+
+const asDemoToken = (token: Token): DemoToken => ({ code: token.code, issuer: token.issuer, contract: token.contract, asset: new Asset(token.code, token.issuer) });
+
 const nodesDir = join(DATA_DIR, "nodes");
+let active: Token = tokens[0]!;
+let profiles: Profiles = defaultProfiles;
 let world: DemoNodes;
 let lastPayment: Record<string, string> | undefined;
 let lastReset = 0;
@@ -55,7 +78,7 @@ let balances: { readonly at: number; readonly bot: string; readonly alice: strin
 
 async function boot(): Promise<void> {
   await rm(nodesDir, { recursive: true, force: true });
-  world = await startNodes(token, accounts, nodesDir);
+  world = await startNodes(asDemoToken(active), accounts, nodesDir, profiles);
   lastPayment = undefined;
   balances = undefined;
 }
@@ -63,8 +86,9 @@ await boot();
 
 async function currentBalances() {
   if (!balances || Date.now() - balances.at > 5000) {
+    const token = asDemoToken(active);
     let bot = await balanceOf(accounts.bot.publicKey(), token);
-    if (Number(bot) < Number(BOT_LOW_WATER)) {
+    if (Number(bot) < BOT_LOW_WATER) {
       await sendToken(accounts.issuer, token, accounts.bot.publicKey(), BOT_REFILL);
       bot = await balanceOf(accounts.bot.publicKey(), token);
     }
@@ -81,9 +105,12 @@ async function state(): Promise<PlaygroundState> {
     unwrap(alice.events.$get({ query: {} })),
     currentBalances(),
   ]);
+  const profile = (name: keyof Profiles, port: number) => ({ name: profiles[name].name, handle: `@${name}@localhost:${port}`, avatar_url: profiles[name].avatar_url });
   return {
     network: "stellar:testnet",
-    asset: { code: token.code, contract: token.contract },
+    token: active,
+    tokens,
+    profiles: { alice: profile("alice", 4030), carol: profile("carol", 4031), bot: profile("bot", 4032) },
     balances: { bot, alice: aliceBalance },
     price: currentPostage(world.alice.node.context, new URL(world.bot.actor).host).toFixed(),
     messages,
@@ -157,19 +184,34 @@ const app = new Hono()
       balances = undefined;
       return c.json(
         result.refund?.status === "refunded"
-          ? ({ ok: true, detail: `alice replied and refunded ${result.refund.amount} ${token.code}.`, tx_hash: result.refund.tx_hash } satisfies ActionResult)
+          ? ({ ok: true, detail: `alice replied and refunded ${result.refund.amount} ${active.code}.`, tx_hash: result.refund.tx_hash } satisfies ActionResult)
           : ({ ok: true, detail: "alice replied. There was no postage to refund." } satisfies ActionResult),
       );
     }),
   )
+  .post("/playground/tokens", zValidator("json", zIssuePlaygroundTokenBody), (c) =>
+    exclusive(async () => {
+      const { code, icon_url } = c.req.valid("json");
+      if (tokens.some((token) => token.code === code)) return c.json({ error: "token_exists" }, 409);
+      if (tokens.filter((token) => !token.preset).length >= MAX_CUSTOM_TOKENS) return c.json({ error: "token_limit_reached" }, 429);
+      return c.json(await issue(code, icon_url ?? iconFor(code), false), 200);
+    }),
+  )
   .post("/playground/reset", (c) =>
     exclusive(async () => {
+      const body = zResetPlaygroundBody.safeParse(await c.req.json().catch(() => ({})));
+      if (!body.success) return c.json({ error: "invalid_request" }, 400);
       if (Date.now() - lastReset < RESET_COOLDOWN_MS) return c.json({ error: "reset_cooldown" }, 429);
       lastReset = Date.now();
+
+      active = tokens.find((token) => token.code === body.data.token) ?? active;
+      profiles = Object.fromEntries(
+        (Object.keys(profiles) as Array<keyof Profiles>).map((name) => [name, { ...profiles[name], ...body.data.profiles?.[name] }]),
+      ) as Profiles;
       await Promise.all(Object.values(world).map(({ node }) => node.stop()));
       await boot();
       return c.json(await state(), 200);
     }),
   );
 
-serve({ fetch: app.fetch, port: PORT }, () => console.log(`pub402 playground on :${PORT} (asset ${token.code} ${token.contract})`));
+serve({ fetch: app.fetch, port: PORT }, () => console.log(`pub402 playground on :${PORT} (${tokens.length} tokens, active ${active.code})`));
