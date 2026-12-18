@@ -8,6 +8,7 @@ import type { ErrorResponse } from "../api/generated/index.js";
 import type { AppContext } from "./context.js";
 import { inboxGate } from "../fed/gate.js";
 import { adminRoutes } from "./routes/admin.js";
+import { mcpHandler } from "./routes/mcp.js";
 import { publicRoutes } from "./routes/public.js";
 
 const onError: ErrorHandler = (error, c) => {
@@ -30,8 +31,13 @@ export const createPublicApp = (context: AppContext) =>
     .use(federation(context.federation, () => undefined))
     .onError(onError);
 
-export const createAdminApp = (context: AppContext) =>
-  new Hono().route("/admin", adminRoutes(context)).onError(onError);
+export const createAdminApp = (context: AppContext) => {
+  const mcp = mcpHandler(context);
+  return new Hono()
+    .route("/admin", adminRoutes(context))
+    .all("/mcp", (c) => mcp(c.req.raw))
+    .onError(onError);
+};
 
 export interface RunningNode {
   readonly context: AppContext;
