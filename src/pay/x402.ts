@@ -1,0 +1,132 @@
+import {
+  decodePaymentSignatureHeader,
+  encodePaymentRequiredHeader,
+  encodePaymentResponseHeader,
+} from "@x402/core/http";
+import { x402ResourceServer } from "@x402/core/server";
+import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";
+import { ExactStellarScheme } from "@x402/stellar/exact/server";
+import type { ResolvedAsset } from "../config/schema.js";
+import { fromBaseUnits } from "./amounts.js";
+import type { Facilitator } from "./facilitator.js";
+import { paymentFingerprint } from "./replay.js";
+
+export const PAYMENT_SIGNATURE_HEADER = "payment-signature";
+export const PAYMENT_RESPONSE_HEADER = "PAYMENT-RESPONSE";
+
+export interface PostageGateConfig {
+  readonly facilitator: Facilitator;
+  readonly network: `${string}:${string}`;
+  readonly asset: ResolvedAsset;
+  readonly payTo: string;
+  readonly resourceUrl: string;
+  readonly policyUrl: string;
+  readonly handle: string;
+  readonly refundOnReply: boolean;
+}
+
+export interface SubmittedPayment {
+  readonly payload: PaymentPayload;
+  readonly amount: bigint;
+  readonly fingerprint: string;
+}
+
+export type PaymentReading =
+  | { readonly kind: "none" }
+  | { readonly kind: "malformed" }
+  | { readonly kind: "submitted"; readonly payment: SubmittedPayment };
+
+export interface Challenge {
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: Readonly<Record<string, unknown>>;
+}
+
+export type VerifiedPayment =
+  | { readonly ok: true; readonly requirements: PaymentRequirements; readonly payer: string }
+  | { readonly ok: false; readonly reason: string };
+
+export type SettledPayment =
+  | { readonly ok: true; readonly txHash: string; readonly payer: string; readonly responseHeader: string }
+  | { readonly ok: false; readonly reason: string };
+
+export class PostageGate {
+  private constructor(
+    private readonly config: PostageGateConfig,
+    private readonly server: x402ResourceServer,
+  ) {}
+
+  static async create(config: PostageGateConfig): Promise<PostageGate> {
+    const server = new x402ResourceServer(config.facilitator).register(config.network, new ExactStellarScheme());
+    await server.initialize();
+    return new PostageGate(config, server);
+  }
+
+  readPayment(header: string | undefined): PaymentReading {
+    if (!header) return { kind: "none" };
+    try {
+      const payload = decodePaymentSignatureHeader(header);
+      return {
+        kind: "submitted",
+        payment: { payload, amount: BigInt(payload.accepted.amount), fingerprint: paymentFingerprint(payload) },
+      };
+    } catch {
+      return { kind: "malformed" };
+    }
+  }
+
+  async challenge(price: bigint, reason: string): Promise<Challenge> {
+    const requirements = await this.requirementsFor(price);
+    const paymentRequired = await this.server.createPaymentRequiredResponse(
+      requirements,
+      this.resource(),
+      reason,
+    );
+    return {
+      headers: { "PAYMENT-REQUIRED": encodePaymentRequiredHeader(paymentRequired) },
+      body: {
+        error: "payment_required",
+        reason,
+        price: fromBaseUnits(price, this.config.asset.decimals),
+        asset: this.config.asset.code,
+        policy: this.config.policyUrl,
+        refund_on_reply: this.config.refundOnReply,
+      },
+    };
+  }
+
+  async verify({ payload, amount }: SubmittedPayment): Promise<VerifiedPayment> {
+    const [requirements] = await this.requirementsFor(amount);
+    if (!requirements) return { ok: false, reason: "no_requirements" };
+    const matching = this.server.findMatchingRequirements([requirements], payload);
+    if (!matching) return { ok: false, reason: "payment_does_not_match_requirements" };
+    const result = await this.server.verifyPayment(payload, matching);
+    return result.isValid && result.payer
+      ? { ok: true, requirements: matching, payer: result.payer }
+      : { ok: false, reason: result.invalidReason ?? "payment_invalid" };
+  }
+
+  async settle({ payload }: SubmittedPayment, requirements: PaymentRequirements): Promise<SettledPayment> {
+    const result = await this.server.settlePayment(payload, requirements);
+    return result.success && result.payer
+      ? {
+          ok: true,
+          txHash: result.transaction,
+          payer: result.payer,
+          responseHeader: encodePaymentResponseHeader(result),
+        }
+      : { ok: false, reason: result.errorReason ?? "settle_failed" };
+  }
+
+  private requirementsFor(amount: bigint): Promise<PaymentRequirements[]> {
+    return this.server.buildPaymentRequirements({
+      scheme: "exact",
+      network: this.config.network,
+      payTo: this.config.payTo,
+      price: { asset: this.config.asset.contract, amount: amount.toString() },
+    });
+  }
+
+  private resource() {
+    return { url: this.config.resourceUrl, description: `Postage to reach ${this.config.handle}` };
+  }
+}
