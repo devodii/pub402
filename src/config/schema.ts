@@ -2,6 +2,8 @@ import { USDC_PUBNET_ADDRESS, USDC_TESTNET_ADDRESS } from "@x402/stellar";
 import { z } from "zod";
 import { isValidAmount, parseAmount } from "../pay/amounts.js";
 
+const USDC_TESTNET_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+const USDC_PUBNET_ISSUER = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
 const STELLAR_ACCOUNT = /^G[A-Z2-7]{55}$/;
 const STELLAR_CONTRACT = /^C[A-Z2-7]{55}$/;
 const HANDLE = /^@[^@\s]+@[^@\s]+$/;
@@ -109,16 +111,15 @@ export type StellarConfig = Config["stellar"];
 export interface ResolvedAsset {
   readonly code: string;
   readonly contract: string;
+  readonly issuer: string;
   readonly decimals: number;
 }
 
 export function resolveAsset({ asset, network }: Pick<StellarConfig, "asset" | "network">): ResolvedAsset {
   if (asset !== "usdc") {
-    return { code: asset.code, contract: asset.contract, decimals: asset.decimals };
+    return { code: asset.code, contract: asset.contract, issuer: asset.issuer, decimals: asset.decimals };
   }
-  return {
-    code: "USDC",
-    contract: network === "stellar:pubnet" ? USDC_PUBNET_ADDRESS : USDC_TESTNET_ADDRESS,
-    decimals: 7,
-  };
+  return network === "stellar:pubnet"
+    ? { code: "USDC", contract: USDC_PUBNET_ADDRESS, issuer: USDC_PUBNET_ISSUER, decimals: 7 }
+    : { code: "USDC", contract: USDC_TESTNET_ADDRESS, issuer: USDC_TESTNET_ISSUER, decimals: 7 };
 }
