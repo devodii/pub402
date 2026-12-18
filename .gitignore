@@ -5,4 +5,6 @@ inbox.yaml
 .env
 .env.*
 !.env.example
+!web/.env.development
+!web/.env.production
 *.log
