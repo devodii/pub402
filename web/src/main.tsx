@@ -1,0 +1,13 @@
+import * as React from "react";
+import * as ReactDOM from "react-dom/client";
+import { App } from "./App";
+import { client } from "./api/client.gen";
+import "./styles/main.scss";
+
+client.setConfig({ baseUrl: import.meta.env.VITE_PLAYGROUND_URL });
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);
