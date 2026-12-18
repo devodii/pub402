@@ -1,5 +1,3 @@
-import * as DialogPrimitive from "@radix-ui/react-dialog";
-import * as SelectPrimitive from "@radix-ui/react-select";
 import * as React from "react";
 
 export const cx = (...names: Array<string | false | undefined>): string => names.filter(Boolean).join(" ");
@@ -38,46 +36,24 @@ export function Avatar({ src, name, size = 40 }: { src: string; name: string; si
   );
 }
 
-export interface SelectOption {
-  value: string;
-  label: React.ReactNode;
-}
+export function AnimatedNumber({ value, decimals = 2 }: { value: number; decimals?: number }) {
+  const [shown, setShown] = React.useState(value);
+  const origin = React.useRef(value);
 
-export function Select({ value, onValueChange, options, id, disabled, placeholder }: { value: string; onValueChange: (value: string) => void; options: SelectOption[]; id?: string; disabled?: boolean; placeholder?: string }) {
-  return (
-    <SelectPrimitive.Root value={value} onValueChange={onValueChange} disabled={disabled}>
-      <SelectPrimitive.Trigger id={id} className="select-trigger">
-        <SelectPrimitive.Value placeholder={placeholder} />
-        <SelectPrimitive.Icon aria-hidden>▾</SelectPrimitive.Icon>
-      </SelectPrimitive.Trigger>
-      <SelectPrimitive.Portal>
-        <SelectPrimitive.Content className="select-content" position="popper" sideOffset={6}>
-          <SelectPrimitive.Viewport style={{ padding: 4 }}>
-            {options.map((option) => (
-              <SelectPrimitive.Item key={option.value} value={option.value} className="select-item">
-                <span className="check" aria-hidden>✓</span>
-                <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
-              </SelectPrimitive.Item>
-            ))}
-          </SelectPrimitive.Viewport>
-        </SelectPrimitive.Content>
-      </SelectPrimitive.Portal>
-    </SelectPrimitive.Root>
-  );
-}
+  React.useEffect(() => {
+    const start = performance.now();
+    const from = origin.current;
+    let frame = 0;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / 600);
+      const next = from + (value - from) * (1 - (1 - progress) ** 3);
+      origin.current = next;
+      setShown(next);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
 
-export function Dialog({ trigger, title, description, children, open, onOpenChange }: { trigger: React.ReactNode; title: string; description?: string; children: React.ReactNode; open: boolean; onOpenChange: (open: boolean) => void }) {
-  return (
-    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="dialog-overlay" />
-        <DialogPrimitive.Content className="dialog-content">
-          <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
-          <DialogPrimitive.Description className="description">{description}</DialogPrimitive.Description>
-          {children}
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
-  );
+  return <>{shown.toFixed(decimals)}</>;
 }

@@ -30,7 +30,11 @@ export function usePlayground() {
   const [busy, setBusy] = React.useState<string>();
   const [log, setLog] = React.useState<LogEntry[]>([]);
 
-  const note = React.useCallback((entry: Omit<LogEntry, "id">) => setLog((entries) => [{ id: nextId++, ...entry }, ...entries].slice(0, 5)), []);
+  const note = React.useCallback((entry: Omit<LogEntry, "id">) => {
+    const id = nextId++;
+    setLog((entries) => [{ id, ...entry }, ...entries].slice(0, 4));
+    setTimeout(() => setLog((entries) => entries.filter((candidate) => candidate.id !== id)), 7000);
+  }, []);
 
   const refresh = React.useCallback(async () => {
     const { data } = await getPlaygroundState();
