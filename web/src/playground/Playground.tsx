@@ -1,8 +1,9 @@
 import * as Lucide from "lucide-react";
 import * as React from "react";
-import type { ActorProfile, InboxEvent, PlaygroundState } from "../api";
+import type { ActorProfile, PlaygroundState } from "../api";
 import { AnimatedNumber, Avatar, Badge, Button, Input, Label, Textarea, cx } from "../ui";
 import { NodeGraph } from "./NodeGraph";
+import { Terminal, toLines } from "./Terminal";
 import { Dialog, Select } from "./overlays";
 import { explorer, usePlayground } from "./usePlayground";
 
@@ -10,19 +11,6 @@ const AMOUNT = /^\d+(\.\d{1,7})?$/;
 const TOKEN_CODE = /^[A-Z0-9]{2,12}$/;
 const short = (hash: string): string => `${hash.slice(0, 4)}…${hash.slice(-4)}`;
 const isUrl = (value: string): boolean => URL.canParse(value) && /^https?:/.test(value);
-
-const TAGS: Record<InboxEvent["type"], string> = {
-  accepted_free: "FREE",
-  accepted_paid: "PAID",
-  challenged: "402",
-  rejected: "REJECT",
-  follow_requested: "FOLLOW",
-  follow_approved: "APPROVE",
-  replied: "REPLY",
-  refunded: "REFUND",
-  refund_skipped: "SKIPPED",
-  ignored: "IGNORED",
-};
 
 type Pg = ReturnType<typeof usePlayground>;
 
@@ -204,38 +192,6 @@ function Composer({ state, pg }: { state: PlaygroundState; pg: Pg }) {
   );
 }
 
-function Feed({ state }: { state: PlaygroundState }) {
-  const events = [...state.events].reverse().slice(0, 40);
-  return (
-    <div className="card panel">
-      <h3>Receipt feed</h3>
-      {events.length === 0 ? (
-        <p className="empty">Nothing yet.</p>
-      ) : (
-        <div className="log">
-          {events.map((event, index) => (
-            <div className="log-line" key={`${event.ts}-${events.length - index}`}>
-              <span>{event.ts.slice(11, 19)}</span>
-              <span className={cx("tag", TAGS[event.type] === "402" ? "CHALLENGE" : TAGS[event.type])}>{TAGS[event.type]}</span>
-              <span className="what">
-                {event.handle.split("@")[1]}
-                {event.price && ` · ${event.price} ${event.asset ?? ""}`}
-                {event.reason && event.type !== "challenged" && ` · ${event.reason}`}
-                {event.tx_hash && (
-                  <>
-                    {" · "}
-                    <a className="tx" href={explorer(event.tx_hash)} target="_blank" rel="noreferrer">{short(event.tx_hash)}</a>
-                  </>
-                )}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function Inbox({ state, pg }: { state: PlaygroundState; pg: Pg }) {
   const byHandle = (handle: string): ActorProfile | undefined => Object.values(state.profiles).find((profile) => profile.handle === handle);
   return (
@@ -278,12 +234,95 @@ function Inbox({ state, pg }: { state: PlaygroundState; pg: Pg }) {
   );
 }
 
+const STEPS = [
+  { id: "friend", title: "A friend writes to Odii", hint: "Odii follows Carol, so it's free.", icon: Lucide.UserCheck },
+  { id: "402", title: "A stranger gets a 402", hint: "Max price 0, so nothing is paid.", icon: Lucide.ReceiptText },
+  { id: "pay", title: "The stranger pays postage", hint: "A real Stellar payment, then delivery.", icon: Lucide.Coins },
+  { id: "replay", title: "Someone replays that payment", hint: "Each proof works once.", icon: Lucide.Repeat },
+  { id: "spoof", title: "Someone spoofs Carol", hint: "Wrong key, so 401. Never a 402.", icon: Lucide.VenetianMask },
+  { id: "refund", title: "Odii replies, postage refunded", hint: "The payer gets the money back.", icon: Lucide.Undo2 },
+] as const;
+
+type StepId = (typeof STEPS)[number]["id"];
+
+function TryIt({ state, pg, done, onDone }: { state: PlaygroundState; pg: Pg; done: Set<StepId>; onDone: (id: StepId) => void }) {
+  const run: Record<StepId, () => Promise<boolean>> = {
+    friend: async () => (await pg.send("carol", "Hi Odii, it's Carol!", "0"))?.status === "delivered_free",
+    "402": async () => (await pg.send("bot", "Hello from a stranger", "0"))?.status === "refused_price",
+    pay: async () => (await pg.send("bot", "Hello again, now with postage", "1"))?.status === "delivered_paid",
+    replay: async () => (await pg.attack("replay"))?.ok === true,
+    spoof: async () => (await pg.attack("spoof"))?.ok === true,
+    refund: async () => {
+      const fresh = await pg.refresh();
+      const message = fresh?.messages.find((candidate) => candidate.paid && !candidate.replied_at);
+      return message ? (await pg.reply(message.id)) !== undefined : false;
+    },
+  };
+  const next = STEPS.find((step) => !done.has(step.id))?.id;
+
+  return (
+    <div className="card panel tryit">
+      <h3>
+        Try it
+        <Badge tone={done.size === STEPS.length ? "success" : undefined}>{done.size}/{STEPS.length}</Badge>
+      </h3>
+      <ol>
+        {STEPS.map(({ id, title, hint, icon: Icon }, index) => (
+          <li key={id}>
+            <button
+              type="button"
+              className={cx("step", done.has(id) && "done", next === id && "next")}
+              disabled={pg.busy !== undefined}
+              onClick={async () => (await run[id]()) && onDone(id)}
+            >
+              <span className="mark">{done.has(id) ? <Lucide.Check size={14} /> : pg.busy !== undefined && next === id ? <span className="spinner" /> : index + 1}</span>
+              <span className="copy">
+                <strong>{title}</strong>
+                <small>{hint}</small>
+              </span>
+              <Icon size={16} aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="row follow-row">
+        <Button variant="ghost" size="sm" loading={pg.busy === "follow"} disabled={pg.busy !== undefined} onClick={() => void pg.follow()}>
+          <Lucide.UserPlus size={14} />Bot follows Odii
+        </Button>
+        <Button variant="ghost" size="sm" loading={pg.busy === "approve"} disabled={pg.busy !== undefined} onClick={() => void pg.approve()}>
+          <Lucide.UserCheck size={14} />Approve bot
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function Playground({ theme }: { theme: "light" | "dark" }) {
   const pg = usePlayground();
   const { state } = pg;
   const [pulse, setPulse] = React.useState(false);
-  const [tour, setTour] = React.useState<Array<"pending" | "running" | "done" | "failed">>([]);
+  const [done, setDone] = React.useState<Set<StepId>>(new Set());
+  const [terminalOpen, setTerminalOpen] = React.useState(() => (localStorage.getItem("pub402:terminal") ?? (window.innerWidth >= 900 ? "open" : "closed")) === "open");
   const eventCount = state?.events.length ?? 0;
+
+  React.useEffect(() => {
+    localStorage.setItem("pub402:terminal", terminalOpen ? "open" : "closed");
+  }, [terminalOpen]);
+
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey && (event.key === "`" || event.code === "Backquote")) {
+        event.preventDefault();
+        setTerminalOpen((current) => !current);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  React.useEffect(() => {
+    if (eventCount === 0) setDone(new Set());
+  }, [eventCount]);
 
   React.useEffect(() => {
     if (eventCount === 0) return;
@@ -303,35 +342,6 @@ export default function Playground({ theme }: { theme: "light" | "dark" }) {
     );
   }
 
-  const steps = [
-    { title: "Carol, a friend, writes to Odii", detail: "Odii follows Carol, so it's free.", run: async () => (await pg.send("carol", "Hi Odii, it's Carol!", "0"))?.status === "delivered_free" },
-    { title: "A stranger tries with a max price of 0", detail: "The node answers 402 with a price. Nothing is paid.", run: async () => (await pg.send("bot", "Hello from a stranger", "0"))?.status === "refused_price" },
-    { title: "The stranger pays the postage", detail: "A real Stellar payment settles, then the message lands.", run: async () => (await pg.send("bot", "Hello again, now with postage", "1"))?.status === "delivered_paid" },
-    { title: "Someone replays that payment proof", detail: "Each proof works once, so it's rejected.", run: async () => (await pg.attack("replay"))?.ok === true },
-    { title: "Someone spoofs Carol", detail: "Wrong key, so 401. A forged request never gets a 402.", run: async () => (await pg.attack("spoof"))?.ok === true },
-    {
-      title: "Odii replies and the postage comes back",
-      detail: "A refund transaction goes to the payer.",
-      run: async () => {
-        const fresh = await pg.refresh();
-        const message = fresh?.messages.find((candidate) => candidate.paid && !candidate.replied_at);
-        return message ? (await pg.reply(message.id)) !== undefined : false;
-      },
-    },
-  ];
-
-  async function runTour(): Promise<void> {
-    setTour(steps.map(() => "pending"));
-    for (const [index, step] of steps.entries()) {
-      setTour((current) => current.map((value, position) => (position === index ? "running" : value)));
-      const ok = await step.run().catch(() => false);
-      setTour((current) => current.map((value, position) => (position === index ? (ok ? "done" : "failed") : value)));
-      if (!ok) return;
-    }
-  }
-
-  const touring = tour.includes("running");
-
   return (
     <div className="playground">
       <div className="toolbar">
@@ -345,51 +355,27 @@ export default function Playground({ theme }: { theme: "light" | "dark" }) {
           <i />
           <span>Odii <strong><AnimatedNumber value={Number(state.balances.odii)} /></strong></span>
         </div>
-        <Button variant="ghost" loading={pg.busy === "reset"} disabled={pg.busy !== undefined || touring} onClick={() => void pg.reset()}>
-          <Lucide.RotateCcw size={15} />Reset
+        <Button variant="secondary" onClick={() => setTerminalOpen(!terminalOpen)} aria-pressed={terminalOpen}>
+          <Lucide.SquareTerminal size={15} />Logs<kbd>⌃`</kbd>
         </Button>
-        <Button loading={touring} disabled={pg.busy !== undefined && !touring} onClick={() => void runTour()}>
-          <Lucide.Play size={15} />{touring ? "Running…" : "Guided tour"}
+        <Button variant="ghost" loading={pg.busy === "reset"} disabled={pg.busy !== undefined} onClick={() => void pg.reset()}>
+          <Lucide.RotateCcw size={15} />Reset
         </Button>
       </div>
 
       <div className="play-grid">
-        <div className="stack">
+        <div className="stack side">
+          <TryIt state={state} pg={pg} done={done} onDone={(id) => setDone((current) => new Set(current).add(id))} />
           <Composer state={state} pg={pg} />
-          <div className="card panel">
-            <h3>Attacks and follows</h3>
-            <div className="row">
-              <Button variant="secondary" size="sm" loading={pg.busy === "replay"} disabled={pg.busy !== undefined} onClick={() => void pg.attack("replay")}><Lucide.Repeat size={14} />Replay payment</Button>
-              <Button variant="secondary" size="sm" loading={pg.busy === "spoof"} disabled={pg.busy !== undefined} onClick={() => void pg.attack("spoof")}><Lucide.VenetianMask size={14} />Spoof Carol</Button>
-              <Button variant="secondary" size="sm" loading={pg.busy === "follow"} disabled={pg.busy !== undefined} onClick={() => void pg.follow()}><Lucide.UserPlus size={14} />Bot follows Odii</Button>
-              <Button variant="secondary" size="sm" loading={pg.busy === "approve"} disabled={pg.busy !== undefined} onClick={() => void pg.approve()}><Lucide.UserCheck size={14} />Approve bot</Button>
-            </div>
-          </div>
         </div>
 
         <div className="stack">
           <NodeGraph state={state} pulse={pulse} theme={theme} />
-          {tour.length > 0 && (
-            <div className="card panel">
-              <h3>Guided tour</h3>
-              <ol className="tour">
-                {steps.map((step, index) => (
-                  <li key={step.title} data-state={tour[index]}>
-                    <span className="mark">
-                      {tour[index] === "done" ? <Lucide.Check size={15} /> : tour[index] === "failed" ? <Lucide.X size={15} /> : tour[index] === "running" ? <span className="spinner" /> : index + 1}
-                    </span>
-                    <span>{step.title}<small>{step.detail}</small></span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-          <div className="two">
-            <Feed state={state} />
-            <Inbox state={state} pg={pg} />
-          </div>
+          <Inbox state={state} pg={pg} />
         </div>
       </div>
+
+      <Terminal open={terminalOpen} lines={toLines(state.events, pg.history)} onClose={() => setTerminalOpen(false)} />
 
       <div className="toasts" aria-live="polite">
         {pg.log.map((entry) => (

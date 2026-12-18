@@ -20,6 +20,13 @@ export interface LogEntry {
   tx?: string;
 }
 
+export interface HistoryEntry extends Omit<LogEntry, "id"> {
+  id: number;
+  ts: string;
+  action: string;
+  anchor: number;
+}
+
 export const explorer = (hash: string): string => `https://stellar.expert/explorer/testnet/tx/${hash}`;
 
 let nextId = 0;
@@ -29,6 +36,7 @@ export function usePlayground() {
   const [offline, setOffline] = React.useState(false);
   const [busy, setBusy] = React.useState<string>();
   const [log, setLog] = React.useState<LogEntry[]>([]);
+  const [history, setHistory] = React.useState<HistoryEntry[]>([]);
 
   const note = React.useCallback((entry: Omit<LogEntry, "id">) => {
     const id = nextId++;
@@ -51,13 +59,16 @@ export function usePlayground() {
     setBusy(label);
     try {
       const { data, error } = await call();
+      let entry: Omit<LogEntry, "id">;
       if (data === undefined) {
         const reason = (error as { error?: string } | undefined)?.error;
-        note({ tone: "err", text: reason ? `Request failed: ${reason}` : "Could not reach the playground. Try again in a moment." });
-        return undefined;
+        entry = { tone: "err", text: reason ? `Request failed: ${reason}` : "Could not reach the playground. Try again in a moment." };
+      } else {
+        entry = describe(data);
       }
-      note(describe(data));
-      await refresh();
+      note(entry);
+      const fresh = await refresh();
+      setHistory((entries) => [...entries, { id: nextId++, ts: new Date().toISOString(), action: label, anchor: fresh?.events.length ?? 0, ...entry }].slice(-200));
       return data;
     } finally {
       setBusy(undefined);
@@ -84,6 +95,7 @@ export function usePlayground() {
     offline,
     busy,
     log,
+    history,
     refresh,
     send: (as: "bot" | "carol", text: string, maxPrice: string) => act("send", () => playgroundSend({ body: { as, text, max_price: maxPrice } }), describeSend),
     attack: (kind: "replay" | "spoof") =>
@@ -94,6 +106,10 @@ export function usePlayground() {
       act("reply", () => playgroundReply({ body: { message_id: messageId } }), (result) => ({ tone: "ok", text: result.detail, ...(result.tx_hash ? { tx: result.tx_hash } : {}) })),
     issueToken: (code: string, iconUrl: string) =>
       act("issue", () => issuePlaygroundToken({ body: { code, ...(iconUrl ? { icon_url: iconUrl } : {}) } }), (token) => ({ tone: "ok", text: `Issued ${token.code} on Stellar testnet.` })),
-    reset: (body: ResetRequest = {}) => act("reset", () => resetPlayground({ body }), () => ({ tone: "ok", text: "Fresh inbox. Everyone is back to square one." })),
+    reset: async (body: ResetRequest = {}) => {
+      const result = await act("reset", () => resetPlayground({ body }), () => ({ tone: "ok", text: "Fresh inbox. Everyone is back to square one." }));
+      if (result) setHistory((entries) => entries.slice(-1).map((entry) => ({ ...entry, anchor: 0 })));
+      return result;
+    },
   };
 }

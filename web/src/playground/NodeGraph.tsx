@@ -1,3 +1,4 @@
+import * as Lucide from "lucide-react";
 import * as XY from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import * as React from "react";
@@ -29,7 +30,7 @@ function ActorNode({ data }: XY.NodeProps<XY.Node<ActorData>>) {
       <XY.Handle id="out" type="source" position={XY.Position.Right} />
       <XY.Handle id="b-in" type="target" position={XY.Position.Bottom} />
       <XY.Handle id="b-out" type="source" position={XY.Position.Bottom} />
-      <Avatar src={data.profile.avatar_url} name={data.profile.name} size={42} />
+      <Avatar src={data.profile.avatar_url} name={data.profile.name} size={60} />
       <div className="who">
         <span className="name">{data.profile.name}</span>
         <span className="handle">{data.profile.handle}</span>
@@ -75,6 +76,7 @@ const latest = (events: InboxEvent[], handle: string, types: InboxEvent["type"][
   [...events].reverse().find((event) => event.handle === handle && types.includes(event.type));
 
 export function NodeGraph({ state, pulse, theme }: { state: PlaygroundState; pulse: boolean; theme: "light" | "dark" }) {
+  const empty = state.events.length === 0;
   const { profiles, events, balances, token } = state;
 
   const { nodes, edges } = React.useMemo(() => {
@@ -108,9 +110,9 @@ export function NodeGraph({ state, pulse, theme }: { state: PlaygroundState; pul
 
     return {
       nodes: [
-        { id: "carol", type: "actor", position: { x: 0, y: 20 }, data: actor({ profile: profiles.carol, role: "Friend", tone: "success" }) },
-        { id: "bot", type: "actor", position: { x: 0, y: 220 }, data: actor({ profile: profiles.bot, role: "Stranger", tone: "warning", balance: Number(balances.bot) }) },
-        { id: "odii", type: "actor", position: { x: 470, y: 110 }, data: actor({ balance: Number(balances.odii), active: pulse }) },
+        { id: "carol", type: "actor", position: { x: 0, y: 0 }, data: actor({ profile: profiles.carol, role: "Friend", tone: "success" }) },
+        { id: "bot", type: "actor", position: { x: 0, y: 330 }, data: actor({ profile: profiles.bot, role: "Stranger", tone: "warning", balance: Number(balances.bot) }) },
+        { id: "odii", type: "actor", position: { x: 640, y: 165 }, data: actor({ balance: Number(balances.odii), active: pulse }) },
       ] satisfies XY.Node<ActorData>[],
       edges: [
         edge("carol-odii", "carol", "odii", !carol ? flow(undefined, undefined, undefined) : carol.type === "accepted_free" ? flow(carol, "free", "free") : flow(carol, "rejected", carol.reason ?? "rejected"), { out: "out", in: "in" }),
@@ -123,6 +125,12 @@ export function NodeGraph({ state, pulse, theme }: { state: PlaygroundState; pul
   return (
     <div className="card graph" aria-label="Live diagram of the three nodes">
       <span className="graph-title"><span className="live" /> Live network</span>
+      {empty && (
+        <div className="graph-hint">
+          <Lucide.MousePointerClick size={16} />
+          Nothing has happened yet. Start with step 1 on the left and watch it flow.
+        </div>
+      )}
       <XY.ReactFlow
         nodes={nodes}
         edges={edges}
@@ -130,7 +138,7 @@ export function NodeGraph({ state, pulse, theme }: { state: PlaygroundState; pul
         edgeTypes={edgeTypes}
         forceColorMode={theme}
         fitView
-        fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
+        fitViewOptions={{ padding: 0.12, maxZoom: 1.5 }}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}
@@ -138,7 +146,7 @@ export function NodeGraph({ state, pulse, theme }: { state: PlaygroundState; pul
         panOnScroll={false}
         preventScrolling={false}
         minZoom={0.4}
-        maxZoom={1}
+        maxZoom={1.5}
       />
     </div>
   );

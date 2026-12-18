@@ -10,7 +10,7 @@
 }
 
 .brand { display: flex; align-items: center; gap: 0.55rem; font-size: 1rem; font-weight: 600; letter-spacing: -0.03em; text-decoration: none; img { width: 1.6rem; height: 1.6rem; } }
-main.page { padding: 1.25rem 0 4rem; }
+main.page { padding: 1.25rem 0 calc(3rem + var(--terminal-h, 0px)); }
 
 .how-card {
   z-index: 60; width: min(23rem, calc(100vw - 2rem)); padding: 1.1rem;
