@@ -13,6 +13,7 @@ export type Refund =
 export interface Message {
   readonly id: string;
   readonly activity_id: string;
+  readonly object_id: string;
   readonly from_actor: string;
   readonly from_handle: string;
   readonly content: string;
