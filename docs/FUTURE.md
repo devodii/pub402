@@ -6,4 +6,3 @@
 - Persistent Fedify cache and de-duplication (SQLite or Redis key-value store).
 - Pin the resolved address in the SSRF guard to rule out DNS rebinding.
 - Outgoing webhook on accepted messages.
-- Automated tests: signatures, pricing, the decision table, and an integration flow with a fake facilitator.
