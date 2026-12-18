@@ -25,7 +25,8 @@ function action<Args extends unknown[]>(run: (...args: Args) => Promise<void>) {
     try {
       await run(...args);
     } catch (error) {
-      console.error((error as Error).message);
+      const cause = (error as { cause?: { code?: string; message?: string } }).cause;
+      console.error([(error as Error).message, cause?.code ?? cause?.message].filter(Boolean).join(": "));
       process.exitCode = error instanceof AdminError && error.status === 404 ? 1 : 2;
     }
   };
