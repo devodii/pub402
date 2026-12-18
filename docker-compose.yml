@@ -12,6 +12,7 @@ services:
     build: *build
     image: pub402
     command: node dist/cli/index.js playground
+    restart: unless-stopped
     env_file:
       - path: .env
         required: false
@@ -39,6 +40,7 @@ services:
     profiles: [node]
     image: pub402
     command: node dist/cli/index.js start
+    restart: unless-stopped
     env_file:
       - path: .env
         required: false
