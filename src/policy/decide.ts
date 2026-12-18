@@ -1,21 +1,22 @@
+import type BigNumber from "bignumber.js";
 import type { TrustLevel } from "./trust.js";
 
 export type PaymentProof =
   | { readonly kind: "none" }
   | { readonly kind: "malformed" }
-  | { readonly kind: "submitted"; readonly amount: bigint; readonly replayed: boolean };
+  | { readonly kind: "submitted"; readonly amount: BigNumber; readonly replayed: boolean };
 
 export type ChallengeReason = "payment_required" | "payment_invalid" | "payment_replayed" | "payment_too_small";
 
 export type Decision =
   | { readonly kind: "blocked" }
   | { readonly kind: "accept_free"; readonly trust: Exclude<TrustLevel, "blocked" | "stranger"> }
-  | { readonly kind: "settle"; readonly price: bigint }
-  | { readonly kind: "challenge"; readonly price: bigint; readonly reason: ChallengeReason };
+  | { readonly kind: "settle"; readonly price: BigNumber }
+  | { readonly kind: "challenge"; readonly price: BigNumber; readonly reason: ChallengeReason };
 
 export interface DecisionInput {
   readonly trust: TrustLevel;
-  readonly price: bigint;
+  readonly price: BigNumber;
   readonly proof: PaymentProof;
 }
 
@@ -32,7 +33,7 @@ export function decide({ trust, price, proof }: DecisionInput): Decision {
   }
 }
 
-function decidePaid(price: bigint, proof: PaymentProof): Decision {
+function decidePaid(price: BigNumber, proof: PaymentProof): Decision {
   const challenge = (reason: ChallengeReason): Decision => ({ kind: "challenge", price, reason });
   switch (proof.kind) {
     case "none":
@@ -41,7 +42,7 @@ function decidePaid(price: bigint, proof: PaymentProof): Decision {
       return challenge("payment_invalid");
     case "submitted":
       if (proof.replayed) return challenge("payment_replayed");
-      if (proof.amount < price) return challenge("payment_too_small");
+      if (proof.amount.lt(price)) return challenge("payment_too_small");
       return { kind: "settle", price };
   }
 }

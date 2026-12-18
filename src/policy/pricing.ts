@@ -1,6 +1,8 @@
+import BigNumber from "bignumber.js";
+
 export interface PricingPolicy {
-  readonly base: bigint;
-  readonly max: bigint;
+  readonly base: BigNumber;
+  readonly max: BigNumber;
   readonly multiplier: number;
   readonly windowSeconds: number;
 }
@@ -10,15 +12,10 @@ export function countWithinWindow(timestamps: readonly Date[], now: Date, window
   return timestamps.filter((timestamp) => timestamp.getTime() > cutoff).length;
 }
 
-export function priceFor(policy: PricingPolicy, paidInWindow: number): bigint {
-  const multiplier = BigInt(policy.multiplier);
-  let price = policy.base;
-  for (let step = 0; step < paidInWindow && price < policy.max; step++) {
-    price *= multiplier;
-  }
-  return price < policy.max ? price : policy.max;
+export function priceFor({ base, max, multiplier }: PricingPolicy, paidInWindow: number): BigNumber {
+  return BigNumber.min(base.times(new BigNumber(multiplier).pow(paidInWindow)), max);
 }
 
-export function currentPrice(policy: PricingPolicy, paidAt: readonly Date[], now: Date): bigint {
+export function currentPrice(policy: PricingPolicy, paidAt: readonly Date[], now: Date): BigNumber {
   return priceFor(policy, countWithinWindow(paidAt, now, policy.windowSeconds));
 }

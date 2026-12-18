@@ -1,6 +1,6 @@
 import { USDC_PUBNET_ADDRESS, USDC_TESTNET_ADDRESS } from "@x402/stellar";
 import { z } from "zod";
-import { isValidAmount, toBaseUnits } from "../pay/amounts.js";
+import { isValidAmount, parseAmount } from "../pay/amounts.js";
 
 const STELLAR_ACCOUNT = /^G[A-Z2-7]{55}$/;
 const STELLAR_CONTRACT = /^C[A-Z2-7]{55}$/;
@@ -90,10 +90,10 @@ export const configSchema = z
       }
     }
     if (amountFields.every(({ value }) => isValidAmount(value, decimals))) {
-      if (toBaseUnits(base, decimals) <= 0n) {
+      if (parseAmount(base, decimals).lte(0)) {
         ctx.addIssue({ code: "custom", path: ["policy", "postage", "base"], message: "must be greater than 0" });
       }
-      if (toBaseUnits(surge.max, decimals) < toBaseUnits(base, decimals)) {
+      if (parseAmount(surge.max, decimals).lt(parseAmount(base, decimals))) {
         ctx.addIssue({
           code: "custom",
           path: ["policy", "postage", "surge", "max"],

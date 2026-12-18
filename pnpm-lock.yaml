@@ -20,6 +20,9 @@ importers:
       '@x402/stellar':
         specifier: 2.34.0
         version: 2.34.0(debug@4.4.3)
+      bignumber.js:
+        specifier: 11.1.5
+        version: 11.1.5
       commander:
         specifier: 15.1.0
         version: 15.1.0

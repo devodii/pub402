@@ -7,7 +7,8 @@ import { x402ResourceServer } from "@x402/core/server";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";
 import { ExactStellarScheme } from "@x402/stellar/exact/server";
 import type { ResolvedAsset } from "../config/schema.js";
-import { fromBaseUnits } from "./amounts.js";
+import type BigNumber from "bignumber.js";
+import { fromBaseUnits, toBaseUnits } from "./amounts.js";
 import type { Facilitator } from "./facilitator.js";
 import { paymentFingerprint } from "./replay.js";
 
@@ -27,7 +28,7 @@ export interface PostageGateConfig {
 
 export interface SubmittedPayment {
   readonly payload: PaymentPayload;
-  readonly amount: bigint;
+  readonly amount: BigNumber;
   readonly fingerprint: string;
 }
 
@@ -67,14 +68,14 @@ export class PostageGate {
       const payload = decodePaymentSignatureHeader(header);
       return {
         kind: "submitted",
-        payment: { payload, amount: BigInt(payload.accepted.amount), fingerprint: paymentFingerprint(payload) },
+        payment: { payload, amount: fromBaseUnits(payload.accepted.amount, this.config.asset.decimals), fingerprint: paymentFingerprint(payload) },
       };
     } catch {
       return { kind: "malformed" };
     }
   }
 
-  async challenge(price: bigint, reason: string): Promise<Challenge> {
+  async challenge(price: BigNumber, reason: string): Promise<Challenge> {
     const requirements = await this.requirementsFor(price);
     const paymentRequired = await this.server.createPaymentRequiredResponse(
       requirements,
@@ -86,7 +87,7 @@ export class PostageGate {
       body: {
         error: "payment_required",
         reason,
-        price: fromBaseUnits(price, this.config.asset.decimals),
+        price: price.toFixed(),
         asset: this.config.asset.code,
         policy: this.config.policyUrl,
         refund_on_reply: this.config.refundOnReply,
@@ -117,12 +118,12 @@ export class PostageGate {
       : { ok: false, reason: result.errorReason ?? "settle_failed" };
   }
 
-  private requirementsFor(amount: bigint): Promise<PaymentRequirements[]> {
+  private requirementsFor(amount: BigNumber): Promise<PaymentRequirements[]> {
     return this.server.buildPaymentRequirements({
       scheme: "exact",
       network: this.config.network,
       payTo: this.config.payTo,
-      price: { asset: this.config.asset.contract, amount: amount.toString() },
+      price: { asset: this.config.asset.contract, amount: toBaseUnits(amount, this.config.asset.decimals) },
     });
   }
 

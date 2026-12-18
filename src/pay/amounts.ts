@@ -1,33 +1,41 @@
-const DECIMAL_PATTERN = /^\d+(\.\d+)?$/;
+import BigNumber from "bignumber.js";
+
+const PLAIN_DECIMAL = /^\d+(\.\d+)?$/;
+const INTEGER = /^\d+$/;
 
 export class AmountError extends Error {}
 
-export function toBaseUnits(value: string, decimals: number): bigint {
-  if (!DECIMAL_PATTERN.test(value)) {
+export function parseAmount(value: string, decimals: number): BigNumber {
+  if (!PLAIN_DECIMAL.test(value)) {
     throw new AmountError(`"${value}" is not a plain non-negative decimal string`);
   }
-  const [whole = "0", fraction = ""] = value.split(".");
-  if (fraction.length > decimals) {
+  const amount = new BigNumber(value);
+  if ((amount.decimalPlaces() ?? 0) > decimals) {
     throw new AmountError(`"${value}" has more than ${decimals} fractional digits`);
   }
-  return BigInt(whole + fraction.padEnd(decimals, "0"));
-}
-
-export function fromBaseUnits(units: bigint, decimals: number): string {
-  if (units < 0n) {
-    throw new AmountError("amount must not be negative");
-  }
-  const digits = units.toString().padStart(decimals + 1, "0");
-  const whole = digits.slice(0, digits.length - decimals);
-  const fraction = digits.slice(digits.length - decimals).replace(/0+$/, "");
-  return fraction ? `${whole}.${fraction}` : whole;
+  return amount;
 }
 
 export function isValidAmount(value: string, decimals: number): boolean {
   try {
-    toBaseUnits(value, decimals);
+    parseAmount(value, decimals);
     return true;
   } catch {
     return false;
   }
+}
+
+export function toBaseUnits(amount: BigNumber, decimals: number): string {
+  const units = amount.shiftedBy(decimals);
+  if (!units.isInteger() || units.isNegative()) {
+    throw new AmountError(`${amount.toFixed()} is not a non-negative amount with at most ${decimals} fractional digits`);
+  }
+  return units.toFixed();
+}
+
+export function fromBaseUnits(units: string, decimals: number): BigNumber {
+  if (!INTEGER.test(units)) {
+    throw new AmountError(`"${units}" is not a non-negative integer of base units`);
+  }
+  return new BigNumber(units).shiftedBy(-decimals);
 }
