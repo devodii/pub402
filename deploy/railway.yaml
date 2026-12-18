@@ -1,0 +1,43 @@
+version: 1
+
+actor:
+  username: pub402
+  name: pub402
+  summary: Open inbox. Strangers pay postage in USDC on Stellar testnet, refunded if I reply.
+
+server:
+  public_url: https://pub402-production.up.railway.app
+  port: 4020
+  admin_port: 4021
+  data_dir: /data
+
+stellar:
+  network: stellar:testnet
+  pay_to: GC7IWQASGSTTCZU3JO77JOVSP6CXN4WUSOJ2VTW7C7TA4G4EGKF7OFQH
+  asset: usdc
+  facilitator:
+    url: https://www.x402.org/facilitator
+    api_key_env: null
+
+policy:
+  free:
+    following: []
+    domains: []
+    followers: approved
+  block:
+    actors: []
+    domains: []
+  postage:
+    base: "0.05"
+    surge:
+      window_seconds: 3600
+      multiplier: 2
+      max: "5.00"
+  refund:
+    on_reply: true
+    percent: 100
+
+limits:
+  max_body_bytes: 65536
+  signature_max_age_seconds: 3600
+  follow_requests_per_domain_per_hour: 5
