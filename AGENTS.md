@@ -7,6 +7,7 @@ pub402: an ActivityPub inbox (Fedify + Hono) gated by x402 payments on Stellar. 
 ```
 pnpm install
 pnpm typecheck
+pnpm test         # unit tests plus an inbox gate test with real in-process nodes
 pnpm build
 pnpm generate     # regenerate packages/api/src from openapi/pub402.yaml
 pnpm playground   # the hosted playground server (testnet, no secrets needed)

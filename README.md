@@ -81,9 +81,10 @@ Other x402 paid inboxes exist on other chains (Email35, Forward X402, x402mail, 
 pnpm generate    # regenerate packages/api/src from the spec
 pnpm build       # generate, then build the api package, the server and the web app
 pnpm typecheck
+pnpm test        # the decision table, pricing, amounts, and the inbox gate end to end
 ```
 
-CI checks the generated code is up to date, typechecks, builds, and deploys the web app to GitHub Pages on every push to `main`.
+CI checks the generated code is up to date, typechecks, runs the tests, builds, and deploys the web app to GitHub Pages on every push to `main`.
 
 ## Limitations
 
@@ -95,7 +96,7 @@ This is an experiment.
 - Admin routes and MCP are unauthenticated and bound to `127.0.0.1`.
 - Fedify's cache and de-duplication are in memory. Messages, followers and payments are JSON files.
 - One actor per node. Not audited.
-- No automated tests yet. The Docker setup has been validated with `docker compose config` but its image build has not been run.
+- Tests cover money and trust (amounts, the decision table, pricing, the inbox gate), not the web app or the CLI.
 
 ## License
 
