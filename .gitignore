@@ -1,0 +1,7 @@
+node_modules
+dist
+data
+inbox.yaml
+.env
+.env.*
+*.log
