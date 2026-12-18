@@ -77,6 +77,20 @@ pub402 send @alice@example.com "hello" --max-price 0.10
 
 `send` signs the note, catches the 402, refuses to pay more than `--max-price`, pays, and retries. `<to>` can be a handle or an actor URL.
 
+## MCP
+
+A node also serves [MCP](https://modelcontextprotocol.io) (built with `mcp-handler`, streamable HTTP) on its **local** admin port, `http://127.0.0.1:4021/mcp`. Tools: `inspect_inbox_policy`, `send_paid_note` (spends from the node's Stellar account, never more than `max_price`) and `list_messages`. No tool replies, refunds or approves followers: those move money or trust and stay with the human at the CLI.
+
+```
+claude mcp add --transport http pub402 http://127.0.0.1:4021/mcp
+```
+
+For clients that only speak stdio, such as Claude Desktop, bridge with `mcp-remote`:
+
+```json
+{ "mcpServers": { "pub402": { "command": "npx", "args": ["mcp-remote", "http://127.0.0.1:4021/mcp"] } } }
+```
+
 ## Stellar details
 
 - Network `stellar:testnet`. Payments use the x402 `exact` scheme from `@x402/stellar`; the payer signs Soroban authorization entries and the facilitator sponsors fees.

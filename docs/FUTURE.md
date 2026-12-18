@@ -5,6 +5,5 @@
 - Mastodon interop test against a real account, and a "pay to message me" web page for humans.
 - Persistent Fedify cache and de-duplication (SQLite or Redis key-value store).
 - Pin the resolved address in the SSRF guard to rule out DNS rebinding.
-- MCP server with `mcp-handler`: `inspect_inbox_policy`, `send_paid_note`, `list_messages`. It serves streamable HTTP, so stdio clients need `mcp-remote`.
 - Outgoing webhook on accepted messages.
 - Automated tests: signatures, pricing, the decision table, and an integration flow with a fake facilitator.
