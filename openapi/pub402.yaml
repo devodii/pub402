@@ -298,11 +298,35 @@ paths:
               schema: { $ref: "#/components/schemas/ActionResult" }
         "404": { $ref: "#/components/responses/Error" }
 
+  /playground/tokens:
+    post:
+      tags: [playground]
+      operationId: issuePlaygroundToken
+      summary: Issue your own demo token on Stellar testnet (classic asset plus its contract)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IssueTokenRequest" }
+      responses:
+        "200":
+          description: The new token. Select it with a reset.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Token" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
   /playground/reset:
     post:
       tags: [playground]
       operationId: resetPlayground
-      summary: Clear the inbox and start over. Accounts and the TUSD asset are kept.
+      summary: Clear the inbox and start over, optionally with another token or new profiles. Accounts and issued tokens are kept.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResetRequest" }
       responses:
         "200":
           description: The fresh state
@@ -597,15 +621,20 @@ components:
 
     PlaygroundState:
       type: object
-      required: [network, asset, balances, price, messages, followers, events]
+      required: [network, token, tokens, profiles, balances, price, messages, followers, events]
       properties:
         network: { type: string }
-        asset:
+        token: { $ref: "#/components/schemas/Token" }
+        tokens:
+          type: array
+          items: { $ref: "#/components/schemas/Token" }
+        profiles:
           type: object
-          required: [code, contract]
+          required: [alice, carol, bot]
           properties:
-            code: { type: string }
-            contract: { type: string }
+            alice: { $ref: "#/components/schemas/ActorProfile" }
+            carol: { $ref: "#/components/schemas/ActorProfile" }
+            bot: { $ref: "#/components/schemas/ActorProfile" }
         balances:
           type: object
           required: [bot, alice]
@@ -622,3 +651,45 @@ components:
         events:
           type: array
           items: { $ref: "#/components/schemas/InboxEvent" }
+
+    Token:
+      type: object
+      required: [code, issuer, contract, preset]
+      properties:
+        code: { type: string, examples: [TUSD] }
+        issuer: { type: string }
+        contract: { type: string, description: The Stellar Asset Contract id }
+        icon_url: { type: string, format: uri }
+        preset: { type: boolean, description: True for the tokens that ship with the playground }
+
+    ActorProfile:
+      type: object
+      required: [name, handle, avatar_url]
+      properties:
+        name: { type: string }
+        handle: { type: string }
+        avatar_url: { type: string, format: uri }
+
+    ProfileInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 32 }
+        avatar_url: { type: string, format: uri, maxLength: 400 }
+
+    IssueTokenRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, pattern: '^[A-Z0-9]{2,12}$', description: Asset code, 2 to 12 capital letters or digits }
+        icon_url: { type: string, format: uri, maxLength: 400 }
+
+    ResetRequest:
+      type: object
+      properties:
+        token: { type: string, description: Code of the token to run the playground with }
+        profiles:
+          type: object
+          properties:
+            alice: { $ref: "#/components/schemas/ProfileInput" }
+            carol: { $ref: "#/components/schemas/ProfileInput" }
+            bot: { $ref: "#/components/schemas/ProfileInput" }

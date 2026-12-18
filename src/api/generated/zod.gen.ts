@@ -225,11 +225,28 @@ export const zActionResult = z.object({
     tx_hash: z.string().optional()
 });
 
+export const zToken = z.object({
+    code: z.string(),
+    issuer: z.string(),
+    contract: z.string(),
+    icon_url: z.url().optional(),
+    preset: z.boolean()
+});
+
+export const zActorProfile = z.object({
+    name: z.string(),
+    handle: z.string(),
+    avatar_url: z.url()
+});
+
 export const zPlaygroundState = z.object({
     network: z.string(),
-    asset: z.object({
-        code: z.string(),
-        contract: z.string()
+    token: zToken,
+    tokens: z.array(zToken),
+    profiles: z.object({
+        alice: zActorProfile,
+        carol: zActorProfile,
+        bot: zActorProfile
     }),
     balances: z.object({
         bot: zAmount,
@@ -239,6 +256,25 @@ export const zPlaygroundState = z.object({
     messages: z.array(zMessage),
     followers: z.array(zFollower),
     events: z.array(zInboxEvent)
+});
+
+export const zProfileInput = z.object({
+    name: z.string().min(1).max(32).optional(),
+    avatar_url: z.url().max(400).optional()
+});
+
+export const zIssueTokenRequest = z.object({
+    code: z.string().regex(/^[A-Z0-9]{2,12}$/),
+    icon_url: z.url().max(400).optional()
+});
+
+export const zResetRequest = z.object({
+    token: z.string().optional(),
+    profiles: z.object({
+        alice: zProfileInput.optional(),
+        carol: zProfileInput.optional(),
+        bot: zProfileInput.optional()
+    }).optional()
 });
 
 /**
@@ -354,6 +390,15 @@ export const zPlaygroundReplyBody = zMessageRequest;
  * Outcome, with the refund transaction when there was one
  */
 export const zPlaygroundReplyResponse = zActionResult;
+
+export const zIssuePlaygroundTokenBody = zIssueTokenRequest;
+
+/**
+ * The new token. Select it with a reset.
+ */
+export const zIssuePlaygroundTokenResponse = zToken;
+
+export const zResetPlaygroundBody = zResetRequest;
 
 /**
  * The fresh state

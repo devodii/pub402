@@ -211,9 +211,12 @@ export type ActionResult = {
 
 export type PlaygroundState = {
     network: string;
-    asset: {
-        code: string;
-        contract: string;
+    token: Token;
+    tokens: Array<Token>;
+    profiles: {
+        alice: ActorProfile;
+        carol: ActorProfile;
+        bot: ActorProfile;
     };
     balances: {
         bot: Amount;
@@ -223,6 +226,51 @@ export type PlaygroundState = {
     messages: Array<Message>;
     followers: Array<Follower>;
     events: Array<InboxEvent>;
+};
+
+export type Token = {
+    code: string;
+    issuer: string;
+    /**
+     * The Stellar Asset Contract id
+     */
+    contract: string;
+    icon_url?: string;
+    /**
+     * True for the tokens that ship with the playground
+     */
+    preset: boolean;
+};
+
+export type ActorProfile = {
+    name: string;
+    handle: string;
+    avatar_url: string;
+};
+
+export type ProfileInput = {
+    name?: string;
+    avatar_url?: string;
+};
+
+export type IssueTokenRequest = {
+    /**
+     * Asset code
+     */
+    code: string;
+    icon_url?: string;
+};
+
+export type ResetRequest = {
+    /**
+     * Code of the token to run the playground with
+     */
+    token?: string;
+    profiles?: {
+        alice?: ProfileInput;
+        carol?: ProfileInput;
+        bot?: ProfileInput;
+    };
 };
 
 export type GetPolicyData = {
@@ -574,8 +622,37 @@ export type PlaygroundReplyResponses = {
 
 export type PlaygroundReplyResponse = PlaygroundReplyResponses[keyof PlaygroundReplyResponses];
 
+export type IssuePlaygroundTokenData = {
+    body: IssueTokenRequest;
+    path?: never;
+    query?: never;
+    url: '/playground/tokens';
+};
+
+export type IssuePlaygroundTokenErrors = {
+    /**
+     * Error
+     */
+    409: ErrorResponse;
+    /**
+     * Error
+     */
+    429: ErrorResponse;
+};
+
+export type IssuePlaygroundTokenError = IssuePlaygroundTokenErrors[keyof IssuePlaygroundTokenErrors];
+
+export type IssuePlaygroundTokenResponses = {
+    /**
+     * The new token. Select it with a reset.
+     */
+    200: Token;
+};
+
+export type IssuePlaygroundTokenResponse = IssuePlaygroundTokenResponses[keyof IssuePlaygroundTokenResponses];
+
 export type ResetPlaygroundData = {
-    body?: never;
+    body?: ResetRequest;
     path?: never;
     query?: never;
     url: '/playground/reset';
