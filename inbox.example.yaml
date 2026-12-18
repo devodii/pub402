@@ -1,0 +1,44 @@
+version: 1
+
+actor:
+  username: alice
+  name: Alice
+  summary: Open inbox. Strangers pay postage, refunded if I reply.
+
+server:
+  public_url: http://localhost:4020
+  port: 4020
+  admin_port: 4021
+  data_dir: ./data
+
+stellar:
+  network: stellar:testnet
+  pay_to: GDOFD3HOBMMKICLHJ6PIQWJEK7ADKV3CNDZZYNPJVSWGM6WTUDPO2RAN
+  asset: usdc
+  facilitator:
+    url: https://www.x402.org/facilitator
+    api_key_env: null
+
+policy:
+  free:
+    following:
+      - "@carol@example.org"
+    domains: []
+    followers: approved
+  block:
+    actors: []
+    domains: []
+  postage:
+    base: "0.05"
+    surge:
+      window_seconds: 3600
+      multiplier: 2
+      max: "5.00"
+  refund:
+    on_reply: true
+    percent: 100
+
+limits:
+  max_body_bytes: 65536
+  signature_max_age_seconds: 3600
+  follow_requests_per_domain_per_hour: 5
