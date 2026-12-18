@@ -4,4 +4,5 @@ data
 inbox.yaml
 .env
 .env.*
+!.env.example
 *.log

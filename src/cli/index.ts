@@ -149,6 +149,8 @@ program
     }),
   );
 
+program.command("playground").description("run the hosted playground server").action(action(async () => void (await import("../playground/index.js"))));
+
 program.command("demo").description("run the self-contained testnet demo").action(action(async () => void (process.exitCode = await runDemo())));
 
 await program.parseAsync().catch((error: unknown) => {

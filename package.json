@@ -13,6 +13,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/cli/index.js ${PUB402_COMMAND:-start}",
     "typecheck": "tsc --noEmit",
     "generate": "openapi-ts",
     "test": "vitest run",
