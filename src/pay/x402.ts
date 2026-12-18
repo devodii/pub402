@@ -4,6 +4,7 @@ import {
   encodePaymentResponseHeader,
 } from "@x402/core/http";
 import { x402ResourceServer } from "@x402/core/server";
+import { createHash } from "node:crypto";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";
 import { ExactStellarScheme } from "@x402/stellar/exact/server";
 import type { PaymentRequired } from "../api/generated/index.js";
@@ -11,7 +12,6 @@ import type { ResolvedAsset } from "../config/schema.js";
 import type BigNumber from "bignumber.js";
 import { fromBaseUnits, toBaseUnits } from "./amounts.js";
 import type { Facilitator } from "./facilitator.js";
-import { paymentFingerprint } from "./replay.js";
 
 export const PAYMENT_SIGNATURE_HEADER = "payment-signature";
 export const PAYMENT_RESPONSE_HEADER = "PAYMENT-RESPONSE";
@@ -67,9 +67,10 @@ export class PostageGate {
     if (!header) return { kind: "none" };
     try {
       const payload = decodePaymentSignatureHeader(header);
+      // ASSUMPTION: Stellar exact payloads carry one signed transaction, which makes it a stable replay key.
       return {
         kind: "submitted",
-        payment: { payload, amount: fromBaseUnits(payload.accepted.amount, this.config.asset.decimals), fingerprint: paymentFingerprint(payload) },
+        payment: { payload, amount: fromBaseUnits(payload.accepted.amount, this.config.asset.decimals), fingerprint: createHash("sha256").update(String(payload.payload["transaction"])).digest("hex") },
       };
     } catch {
       return { kind: "malformed" };
@@ -80,7 +81,7 @@ export class PostageGate {
     const requirements = await this.requirementsFor(price);
     const paymentRequired = await this.server.createPaymentRequiredResponse(
       requirements,
-      this.resource(),
+      { url: this.config.resourceUrl, description: `Postage to reach ${this.config.handle}` },
       reason,
     );
     return {
@@ -126,9 +127,5 @@ export class PostageGate {
       payTo: this.config.payTo,
       price: { asset: this.config.asset.contract, amount: toBaseUnits(amount, this.config.asset.decimals) },
     });
-  }
-
-  private resource() {
-    return { url: this.config.resourceUrl, description: `Postage to reach ${this.config.handle}` };
   }
 }

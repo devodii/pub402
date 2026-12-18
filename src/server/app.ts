@@ -44,23 +44,27 @@ export interface RunningNode {
   stop(): Promise<void>;
 }
 
-const listen = (fetch: Hono["fetch"], port: number, hostname?: string): Promise<Server> =>
-  new Promise((resolve, reject) => {
-    const server = serve({ fetch, port, ...(hostname ? { hostname } : {}) }, () => resolve(server as Server));
-    server.once("error", reject);
-  });
-
-const close = (server: Server): Promise<void> =>
-  new Promise((resolve, reject) => {
-    server.closeAllConnections();
-    server.close((error) => (error ? reject(error) : resolve()));
-  });
-
 export async function startNode(context: AppContext): Promise<RunningNode> {
   const { port, admin_port } = context.config.server;
-  const servers = [
-    await listen(createPublicApp(context).fetch, port),
-    await listen(createAdminApp(context).fetch, admin_port, "127.0.0.1"),
-  ];
-  return { context, stop: async () => void (await Promise.all(servers.map(close))) };
+  const listen = (app: { fetch: Hono["fetch"] }, port: number, hostname?: string) =>
+    new Promise<Server>((resolve, reject) => {
+      const server = serve({ fetch: app.fetch, port, ...(hostname ? { hostname } : {}) }, () => resolve(server as Server));
+      server.once("error", reject);
+    });
+
+  const servers = [await listen(createPublicApp(context), port), await listen(createAdminApp(context), admin_port, "127.0.0.1")];
+  return {
+    context,
+    stop: async () => {
+      await Promise.all(
+        servers.map(
+          (server) =>
+            new Promise<void>((resolve, reject) => {
+              server.closeAllConnections();
+              server.close((error) => (error ? reject(error) : resolve()));
+            }),
+        ),
+      );
+    },
+  };
 }

@@ -13,29 +13,27 @@ const LABELS: Readonly<Record<EventType, string>> = {
   ignored: "IGNORED",
 };
 
-const shortHash = (hash: string): string => `${hash.slice(0, 4)}...${hash.slice(-3)}`;
-
-function detail(event: InboxEvent): string {
-  switch (event.type) {
-    case "challenged":
-      return "challenged";
-    case "accepted_paid":
-    case "refunded":
-      return [event.tx_hash && `tx ${shortHash(event.tx_hash)}`, event.message_id && `message ${event.message_id}`]
-        .filter(Boolean)
-        .join("  ");
-    case "accepted_free":
-    case "replied":
-      return event.message_id ? `message ${event.message_id}` : "";
-    default:
-      return event.reason ?? "";
-  }
-}
-
 export function formatEvent(event: InboxEvent): string {
   const time = event.ts.slice(11, 19);
   const amount = event.price ? `${event.price} ${event.asset ?? ""}`.trim() : "";
-  return [time.padEnd(10), LABELS[event.type].padEnd(8), event.handle.padEnd(30), amount.padEnd(15), detail(event)]
-    .join(" ")
-    .trimEnd();
+  const tx = event.tx_hash ? `tx ${event.tx_hash.slice(0, 4)}...${event.tx_hash.slice(-3)}` : "";
+  const message = event.message_id ? `message ${event.message_id}` : "";
+
+  let detail: string;
+  switch (event.type) {
+    case "challenged":
+      detail = "challenged";
+      break;
+    case "accepted_paid":
+    case "refunded":
+      detail = [tx, message].filter(Boolean).join("  ");
+      break;
+    case "accepted_free":
+    case "replied":
+      detail = message;
+      break;
+    default:
+      detail = event.reason ?? "";
+  }
+  return [time.padEnd(10), LABELS[event.type].padEnd(8), event.handle.padEnd(30), amount.padEnd(15), detail].join(" ").trimEnd();
 }

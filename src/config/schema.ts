@@ -1,6 +1,6 @@
 import { USDC_PUBNET_ADDRESS, USDC_TESTNET_ADDRESS } from "@x402/stellar";
+import BigNumber from "bignumber.js";
 import { z } from "zod";
-import { isValidAmount, parseAmount } from "../pay/amounts.js";
 
 const USDC_TESTNET_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
 const USDC_PUBNET_ISSUER = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
@@ -82,27 +82,13 @@ export const configSchema = z
   .superRefine((config, ctx) => {
     const { decimals } = resolveAsset(config.stellar);
     const { base, surge } = config.policy.postage;
-    const amountFields = [
-      { path: ["policy", "postage", "base"], value: base },
-      { path: ["policy", "postage", "surge", "max"], value: surge.max },
-    ] as const;
-    for (const { path, value } of amountFields) {
-      if (!isValidAmount(value, decimals)) {
-        ctx.addIssue({ code: "custom", path: [...path], message: `must have at most ${decimals} fractional digits` });
-      }
-    }
-    if (amountFields.every(({ value }) => isValidAmount(value, decimals))) {
-      if (parseAmount(base, decimals).lte(0)) {
-        ctx.addIssue({ code: "custom", path: ["policy", "postage", "base"], message: "must be greater than 0" });
-      }
-      if (parseAmount(surge.max, decimals).lt(parseAmount(base, decimals))) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["policy", "postage", "surge", "max"],
-          message: "must be greater than or equal to postage.base",
-        });
-      }
-    }
+    const [baseAmount, maxAmount] = [new BigNumber(base), new BigNumber(surge.max)];
+    const issue = (path: string[], message: string) => ctx.addIssue({ code: "custom", path, message });
+
+    if ((baseAmount.decimalPlaces() ?? 0) > decimals) issue(["policy", "postage", "base"], `must have at most ${decimals} fractional digits`);
+    if ((maxAmount.decimalPlaces() ?? 0) > decimals) issue(["policy", "postage", "surge", "max"], `must have at most ${decimals} fractional digits`);
+    if (baseAmount.lte(0)) issue(["policy", "postage", "base"], "must be greater than 0");
+    if (maxAmount.lt(baseAmount)) issue(["policy", "postage", "surge", "max"], "must be greater than or equal to postage.base");
   });
 
 export type Config = z.infer<typeof configSchema>;

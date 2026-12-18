@@ -8,15 +8,6 @@ const COLLECTION_FILES: ReadonlyArray<readonly [CollectionName, string]> = [
   ["payments", "payments"],
 ];
 
-async function readJson<T>(path: string, fallback: T): Promise<T> {
-  try {
-    return JSON.parse(await readFile(path, "utf8")) as T;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return fallback;
-    throw error;
-  }
-}
-
 class JsonCollection<V> implements Collection<V> {
   private pendingWrite: Promise<void> = Promise.resolve();
 
@@ -27,7 +18,13 @@ class JsonCollection<V> implements Collection<V> {
 
   static async open<V>(directory: string, name: string): Promise<JsonCollection<V>> {
     const path = join(directory, `${name}.json`);
-    const stored = await readJson<Record<string, V>>(path, {});
+    const stored = await readFile(path, "utf8").then(
+      (text) => JSON.parse(text) as Record<string, V>,
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return {};
+        throw error;
+      },
+    );
     return new JsonCollection(path, new Map(Object.entries(stored)));
   }
 

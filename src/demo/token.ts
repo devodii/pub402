@@ -28,27 +28,6 @@ async function submitClassic(source: Keypair, operations: xdr.Operation[]): Prom
   return (await horizon.submitTransaction(transaction)).hash;
 }
 
-async function deployAssetContract(source: Keypair, asset: Asset): Promise<void> {
-  const soroban = getRpcClient(NETWORK);
-  const transaction = new TransactionBuilder(await soroban.getAccount(source.publicKey()), {
-    fee: BASE_FEE,
-    networkPassphrase: Networks.TESTNET,
-  })
-    .addOperation(Operation.createStellarAssetContract({ asset }))
-    .setTimeout(60)
-    .build();
-  const prepared = await soroban.prepareTransaction(transaction);
-  prepared.sign(source);
-  const { hash } = await soroban.sendTransaction(prepared);
-
-  for (;;) {
-    const result = await soroban.getTransaction(hash);
-    if (result.status === "SUCCESS") return;
-    if (result.status === "FAILED") throw new Error(`asset contract deployment failed (${hash})`);
-    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-  }
-}
-
 export interface IssueInput {
   readonly issuer: Keypair;
   readonly holders: readonly Keypair[];
@@ -61,7 +40,23 @@ export async function issueDemoToken({ issuer, holders, distribute }: IssueInput
   await submitClassic(issuer, [
     Operation.payment({ destination: distribute.to.publicKey(), asset, amount: distribute.amount }),
   ]);
-  await deployAssetContract(issuer, asset);
+
+  const soroban = getRpcClient(NETWORK);
+  const deployment = new TransactionBuilder(await soroban.getAccount(issuer.publicKey()), {
+    fee: BASE_FEE,
+    networkPassphrase: Networks.TESTNET,
+  })
+    .addOperation(Operation.createStellarAssetContract({ asset }))
+    .setTimeout(60)
+    .build();
+  const prepared = await soroban.prepareTransaction(deployment);
+  prepared.sign(issuer);
+  const { hash } = await soroban.sendTransaction(prepared);
+  for (let status = (await soroban.getTransaction(hash)).status; status !== "SUCCESS"; ) {
+    if (status === "FAILED") throw new Error(`asset contract deployment failed (${hash})`);
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+    status = (await soroban.getTransaction(hash)).status;
+  }
   return { code: asset.code, issuer: issuer.publicKey(), contract: asset.contractId(Networks.TESTNET), asset };
 }
 

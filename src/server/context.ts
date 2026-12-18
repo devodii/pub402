@@ -6,12 +6,10 @@ import { loadOrCreateKeyPair } from "../fed/keys.js";
 import { resolveAsset, type Config, type ResolvedAsset } from "../config/schema.js";
 import { parseAmount } from "../pay/amounts.js";
 import type { Facilitator } from "../pay/facilitator.js";
-import { ReplayGuard } from "../pay/replay.js";
 import { PostageGate } from "../pay/x402.js";
 import type { PricingPolicy } from "../policy/pricing.js";
 import { openFileStore } from "../store/file-store.js";
 import type { Receipt, Store } from "../store/store.js";
-import { STELLAR_SECRET_ENV } from "./env.js";
 
 export interface AppContext {
   readonly config: Config;
@@ -19,7 +17,6 @@ export interface AppContext {
   readonly keys: webcrypto.CryptoKeyPair;
   readonly federation: Federation<void>;
   readonly gate: PostageGate;
-  readonly replay: ReplayGuard;
   readonly asset: ResolvedAsset;
   readonly pricing: PricingPolicy;
   readonly receipts: Map<string, Receipt>;
@@ -35,7 +32,7 @@ export interface ContextOptions {
 
 export async function createContext(
   config: Config,
-  { facilitator, stellarSecret = process.env[STELLAR_SECRET_ENV], now = () => new Date() }: ContextOptions,
+  { facilitator, stellarSecret = process.env["PUB402_STELLAR_SECRET"], now = () => new Date() }: ContextOptions,
 ): Promise<AppContext> {
   const { server, stellar, actor, policy } = config;
   const asset = resolveAsset(stellar);
@@ -51,7 +48,6 @@ export async function createContext(
     stellarSecret,
     now,
     receipts: new Map(),
-    replay: new ReplayGuard(store.payments, now),
     pricing: {
       base: parseAmount(policy.postage.base, asset.decimals),
       max: parseAmount(policy.postage.surge.max, asset.decimals),

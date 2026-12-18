@@ -7,15 +7,8 @@ export interface PricingPolicy {
   readonly windowSeconds: number;
 }
 
-export function countWithinWindow(timestamps: readonly Date[], now: Date, windowSeconds: number): number {
+export function currentPrice({ base, max, multiplier, windowSeconds }: PricingPolicy, paidAt: readonly Date[], now: Date): BigNumber {
   const cutoff = now.getTime() - windowSeconds * 1000;
-  return timestamps.filter((timestamp) => timestamp.getTime() > cutoff).length;
-}
-
-export function priceFor({ base, max, multiplier }: PricingPolicy, paidInWindow: number): BigNumber {
+  const paidInWindow = paidAt.filter((timestamp) => timestamp.getTime() > cutoff).length;
   return BigNumber.min(base.times(new BigNumber(multiplier).pow(paidInWindow)), max);
-}
-
-export function currentPrice(policy: PricingPolicy, paidAt: readonly Date[], now: Date): BigNumber {
-  return priceFor(policy, countWithinWindow(paidAt, now, policy.windowSeconds));
 }

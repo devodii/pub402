@@ -14,35 +14,13 @@ export type Decision =
   | { readonly kind: "settle"; readonly price: BigNumber }
   | { readonly kind: "challenge"; readonly price: BigNumber; readonly reason: ChallengeReason };
 
-export interface DecisionInput {
-  readonly trust: TrustLevel;
-  readonly price: BigNumber;
-  readonly proof: PaymentProof;
-}
+export function decide({ trust, price, proof }: { trust: TrustLevel; price: BigNumber; proof: PaymentProof }): Decision {
+  if (trust === "blocked") return { kind: "blocked" };
+  if (trust !== "stranger") return { kind: "accept_free", trust };
 
-export function decide({ trust, price, proof }: DecisionInput): Decision {
-  switch (trust) {
-    case "blocked":
-      return { kind: "blocked" };
-    case "free_following":
-    case "free_domain":
-    case "free_follower":
-      return { kind: "accept_free", trust };
-    case "stranger":
-      return decidePaid(price, proof);
-  }
-}
-
-function decidePaid(price: BigNumber, proof: PaymentProof): Decision {
-  const challenge = (reason: ChallengeReason): Decision => ({ kind: "challenge", price, reason });
-  switch (proof.kind) {
-    case "none":
-      return challenge("payment_required");
-    case "malformed":
-      return challenge("payment_invalid");
-    case "submitted":
-      if (proof.replayed) return challenge("payment_replayed");
-      if (proof.amount.lt(price)) return challenge("payment_too_small");
-      return { kind: "settle", price };
-  }
+  if (proof.kind === "none") return { kind: "challenge", price, reason: "payment_required" };
+  if (proof.kind === "malformed") return { kind: "challenge", price, reason: "payment_invalid" };
+  if (proof.replayed) return { kind: "challenge", price, reason: "payment_replayed" };
+  if (proof.amount.lt(price)) return { kind: "challenge", price, reason: "payment_too_small" };
+  return { kind: "settle", price };
 }

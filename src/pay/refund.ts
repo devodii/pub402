@@ -2,7 +2,6 @@ import { Asset, BASE_FEE, Keypair, Memo, Operation, TransactionBuilder } from "@
 import { getHorizonClient, getNetworkPassphrase } from "@x402/stellar";
 import BigNumber from "bignumber.js";
 import type { AppContext } from "../server/context.js";
-import { STELLAR_SECRET_ENV } from "../server/env.js";
 import { record } from "../store/record.js";
 import type { Message, Refund } from "../store/store.js";
 import { parseAmount } from "./amounts.js";
@@ -17,7 +16,7 @@ async function sendRefund(context: AppContext, message: Message): Promise<Refund
   if (!message.paid || !receipt) return skipped("message_was_free", now);
 
   const secret = context.stellarSecret;
-  if (!secret) return skipped(`${STELLAR_SECRET_ENV} is not set`, now);
+  if (!secret) return skipped("PUB402_STELLAR_SECRET is not set", now);
 
   const owner = Keypair.fromSecret(secret);
   if (owner.publicKey() !== context.config.stellar.pay_to) return skipped("secret does not match stellar.pay_to", now);
@@ -45,24 +44,27 @@ async function sendRefund(context: AppContext, message: Message): Promise<Refund
   return { status: "refunded", tx_hash: hash, amount: amount.toFixed(), refunded_at: now.toISOString() };
 }
 
-async function refundOnce(context: AppContext, message: Message): Promise<Refund> {
-  const outcome = await sendRefund(context, message).catch((error: Error) => skipped(error.message, context.now()));
-  await context.store.messages.set(message.id, { ...message, refund: outcome });
-  await record(context, {
-    type: outcome.status === "refunded" ? "refunded" : "refund_skipped",
-    actor: message.from_actor,
-    handle: message.from_handle,
-    message_id: message.id,
-    ...(outcome.status === "refunded"
-      ? { tx_hash: outcome.tx_hash, price: outcome.amount, asset: context.asset.code }
-      : { reason: outcome.reason }),
-  });
-  return outcome;
-}
-
 export function refundMessage(context: AppContext, message: Message): Promise<Refund> {
   if (message.refund?.status === "refunded") return Promise.resolve(message.refund);
-  const pending = inFlight.get(message.id) ?? refundOnce(context, message).finally(() => inFlight.delete(message.id));
+
+  const pending =
+    inFlight.get(message.id) ??
+    sendRefund(context, message)
+      .catch((error: Error) => skipped(error.message, context.now()))
+      .then(async (outcome) => {
+        await context.store.messages.set(message.id, { ...message, refund: outcome });
+        await record(context, {
+          type: outcome.status === "refunded" ? "refunded" : "refund_skipped",
+          actor: message.from_actor,
+          handle: message.from_handle,
+          message_id: message.id,
+          ...(outcome.status === "refunded"
+            ? { tx_hash: outcome.tx_hash, price: outcome.amount, asset: context.asset.code }
+            : { reason: outcome.reason }),
+        });
+        return outcome;
+      })
+      .finally(() => inFlight.delete(message.id));
   inFlight.set(message.id, pending);
   return pending;
 }

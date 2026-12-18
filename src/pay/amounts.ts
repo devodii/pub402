@@ -16,15 +16,6 @@ export function parseAmount(value: string, decimals: number): BigNumber {
   return amount;
 }
 
-export function isValidAmount(value: string, decimals: number): boolean {
-  try {
-    parseAmount(value, decimals);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function toBaseUnits(amount: BigNumber, decimals: number): string {
   const units = amount.shiftedBy(decimals);
   if (!units.isInteger() || units.isNegative()) {

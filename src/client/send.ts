@@ -9,7 +9,6 @@ import type { SendResult } from "../api/generated/index.js";
 import { fromBaseUnits, parseAmount, toBaseUnits } from "../pay/amounts.js";
 import { PAYMENT_RESPONSE_HEADER } from "../pay/x402.js";
 import type { AppContext } from "../server/context.js";
-import { STELLAR_SECRET_ENV } from "../server/env.js";
 
 export type { SendResult };
 
@@ -75,7 +74,7 @@ export async function send(node: SenderContext, input: SendInput, hooks: SendHoo
   // ASSUMPTION: the recipient's asset uses the same decimals as ours (7 for every Stellar asset contract).
   const price = fromBaseUnits(requirements.amount, asset.decimals);
   if (price.gt(maxPrice)) return { status: "refused_price", price: price.toFixed() };
-  if (!stellarSecret) return failed(`${STELLAR_SECRET_ENV} is not set, cannot pay`, price.toFixed());
+  if (!stellarSecret) return failed("PUB402_STELLAR_SECRET is not set, cannot pay", price.toFixed());
 
   const payer = new x402Client()
     .register(requirements.network, new ExactStellarScheme(createEd25519Signer(stellarSecret, requirements.network)))
