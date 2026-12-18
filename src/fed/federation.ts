@@ -1,5 +1,5 @@
 import { createFederation, MemoryKvStore, type Federation } from "@fedify/fedify";
-import { Create, Delete, Follow, Note, Person, PropertyValue, Undo } from "@fedify/vocab";
+import { Create, Delete, Follow, Image, Note, Person, PropertyValue, Undo } from "@fedify/vocab";
 import { randomUUID } from "node:crypto";
 import { classifySender } from "../policy/trust.js";
 import type { AppContext } from "../server/context.js";
@@ -27,6 +27,7 @@ export function buildFederation(node: Omit<AppContext, "federation">): Federatio
         inbox: ctx.getInboxUri(identifier),
         outbox: ctx.getOutboxUri(identifier),
         followers: ctx.getFollowersUri(identifier),
+        icon: config.actor.icon_url ? new Image({ url: new URL(config.actor.icon_url) }) : null,
         manuallyApprovesFollowers: true,
         publicKey: key?.cryptographicKey ?? null,
         assertionMethods: key ? [key.multikey] : [],

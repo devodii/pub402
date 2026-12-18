@@ -32,6 +32,7 @@ export const configSchema = z
       username: z.string().regex(/^[a-z0-9_]+$/i, "must contain only letters, digits and underscores"),
       name: z.string().min(1),
       summary: z.string().default(""),
+      icon_url: z.url().optional(),
     }),
     server: z.object({
       public_url: publicUrl,
