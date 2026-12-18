@@ -209,6 +209,38 @@ export const zSendResult = z.union([
     })
 ]);
 
+export const zPlaygroundSendRequest = z.object({
+    as: z.enum(['bot', 'carol']),
+    text: z.string().min(1).max(280),
+    max_price: zAmount
+});
+
+export const zAttackRequest = z.object({
+    kind: z.enum(['replay', 'spoof'])
+});
+
+export const zActionResult = z.object({
+    ok: z.boolean(),
+    detail: z.string(),
+    tx_hash: z.string().optional()
+});
+
+export const zPlaygroundState = z.object({
+    network: z.string(),
+    asset: z.object({
+        code: z.string(),
+        contract: z.string()
+    }),
+    balances: z.object({
+        bot: zAmount,
+        alice: zAmount
+    }),
+    price: zAmount,
+    messages: z.array(zMessage),
+    followers: z.array(zFollower),
+    events: z.array(zInboxEvent)
+});
+
 /**
  * The policy
  */
@@ -286,3 +318,44 @@ export const zSendMessageBody = zSendRequest;
  * Delivery outcome
  */
 export const zSendMessageResponse = zSendResult;
+
+/**
+ * Balances, current price, inbox, followers and the receipt feed
+ */
+export const zGetPlaygroundStateResponse = zPlaygroundState;
+
+export const zPlaygroundSendBody = zPlaygroundSendRequest;
+
+/**
+ * Delivery outcome
+ */
+export const zPlaygroundSendResponse = zSendResult;
+
+export const zPlaygroundAttackBody = zAttackRequest;
+
+/**
+ * How the node answered
+ */
+export const zPlaygroundAttackResponse = zActionResult;
+
+/**
+ * Outcome
+ */
+export const zPlaygroundFollowResponse = zActionResult;
+
+/**
+ * Outcome
+ */
+export const zPlaygroundApproveResponse = zActionResult;
+
+export const zPlaygroundReplyBody = zMessageRequest;
+
+/**
+ * Outcome, with the refund transaction when there was one
+ */
+export const zPlaygroundReplyResponse = zActionResult;
+
+/**
+ * The fresh state
+ */
+export const zResetPlaygroundResponse = zPlaygroundState;

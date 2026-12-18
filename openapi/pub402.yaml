@@ -15,6 +15,7 @@ servers:
 tags:
   - name: public
   - name: admin
+  - name: playground
 
 paths:
   /policy:
@@ -208,6 +209,107 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SendResult" }
+
+  /playground/state:
+    get:
+      tags: [playground]
+      operationId: getPlaygroundState
+      summary: State of the shared hosted playground
+      responses:
+        "200":
+          description: Balances, current price, inbox, followers and the receipt feed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlaygroundState" }
+
+  /playground/send:
+    post:
+      tags: [playground]
+      operationId: playgroundSend
+      summary: Send a note to alice as carol (free) or as bot (a stranger who pays)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlaygroundSendRequest" }
+      responses:
+        "200":
+          description: Delivery outcome
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SendResult" }
+
+  /playground/attack:
+    post:
+      tags: [playground]
+      operationId: playgroundAttack
+      summary: Replay the last payment proof, or spoof carol with the wrong key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AttackRequest" }
+      responses:
+        "200":
+          description: How the node answered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+
+  /playground/follow:
+    post:
+      tags: [playground]
+      operationId: playgroundFollow
+      summary: bot sends alice a Follow request
+      responses:
+        "200":
+          description: Outcome
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+
+  /playground/approve:
+    post:
+      tags: [playground]
+      operationId: playgroundApprove
+      summary: alice approves bot as a follower
+      responses:
+        "200":
+          description: Outcome
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+
+  /playground/reply:
+    post:
+      tags: [playground]
+      operationId: playgroundReply
+      summary: alice replies to a message, refunding its postage if it was paid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MessageRequest" }
+      responses:
+        "200":
+          description: Outcome, with the refund transaction when there was one
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /playground/reset:
+    post:
+      tags: [playground]
+      operationId: resetPlayground
+      summary: Clear the inbox and start over. Accounts and the TUSD asset are kept.
+      responses:
+        "200":
+          description: The fresh state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlaygroundState" }
+        "429": { $ref: "#/components/responses/Error" }
 
 components:
   responses:
@@ -470,3 +572,53 @@ components:
             status: { type: string, const: failed }
             reason: { type: string }
             price: { $ref: "#/components/schemas/Amount" }
+
+    PlaygroundSendRequest:
+      type: object
+      required: [as, text, max_price]
+      properties:
+        as: { type: string, enum: [bot, carol] }
+        text: { type: string, minLength: 1, maxLength: 280 }
+        max_price: { $ref: "#/components/schemas/Amount" }
+
+    AttackRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [replay, spoof] }
+
+    ActionResult:
+      type: object
+      required: [ok, detail]
+      properties:
+        ok: { type: boolean, description: Whether the action did what was expected }
+        detail: { type: string }
+        tx_hash: { type: string }
+
+    PlaygroundState:
+      type: object
+      required: [network, asset, balances, price, messages, followers, events]
+      properties:
+        network: { type: string }
+        asset:
+          type: object
+          required: [code, contract]
+          properties:
+            code: { type: string }
+            contract: { type: string }
+        balances:
+          type: object
+          required: [bot, alice]
+          properties:
+            bot: { $ref: "#/components/schemas/Amount" }
+            alice: { $ref: "#/components/schemas/Amount" }
+        price: { $ref: "#/components/schemas/Amount" }
+        messages:
+          type: array
+          items: { $ref: "#/components/schemas/Message" }
+        followers:
+          type: array
+          items: { $ref: "#/components/schemas/Follower" }
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/InboxEvent" }

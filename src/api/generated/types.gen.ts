@@ -190,6 +190,41 @@ export type SendResult = {
     price?: Amount;
 };
 
+export type PlaygroundSendRequest = {
+    as: 'bot' | 'carol';
+    text: string;
+    max_price: Amount;
+};
+
+export type AttackRequest = {
+    kind: 'replay' | 'spoof';
+};
+
+export type ActionResult = {
+    /**
+     * Whether the action did what was expected
+     */
+    ok: boolean;
+    detail: string;
+    tx_hash?: string;
+};
+
+export type PlaygroundState = {
+    network: string;
+    asset: {
+        code: string;
+        contract: string;
+    };
+    balances: {
+        bot: Amount;
+        alice: Amount;
+    };
+    price: Amount;
+    messages: Array<Message>;
+    followers: Array<Follower>;
+    events: Array<InboxEvent>;
+};
+
 export type GetPolicyData = {
     body?: never;
     path?: never;
@@ -433,3 +468,133 @@ export type SendMessageResponses = {
 };
 
 export type SendMessageResponse = SendMessageResponses[keyof SendMessageResponses];
+
+export type GetPlaygroundStateData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/playground/state';
+};
+
+export type GetPlaygroundStateResponses = {
+    /**
+     * Balances, current price, inbox, followers and the receipt feed
+     */
+    200: PlaygroundState;
+};
+
+export type GetPlaygroundStateResponse = GetPlaygroundStateResponses[keyof GetPlaygroundStateResponses];
+
+export type PlaygroundSendData = {
+    body: PlaygroundSendRequest;
+    path?: never;
+    query?: never;
+    url: '/playground/send';
+};
+
+export type PlaygroundSendResponses = {
+    /**
+     * Delivery outcome
+     */
+    200: SendResult;
+};
+
+export type PlaygroundSendResponse = PlaygroundSendResponses[keyof PlaygroundSendResponses];
+
+export type PlaygroundAttackData = {
+    body: AttackRequest;
+    path?: never;
+    query?: never;
+    url: '/playground/attack';
+};
+
+export type PlaygroundAttackResponses = {
+    /**
+     * How the node answered
+     */
+    200: ActionResult;
+};
+
+export type PlaygroundAttackResponse = PlaygroundAttackResponses[keyof PlaygroundAttackResponses];
+
+export type PlaygroundFollowData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/playground/follow';
+};
+
+export type PlaygroundFollowResponses = {
+    /**
+     * Outcome
+     */
+    200: ActionResult;
+};
+
+export type PlaygroundFollowResponse = PlaygroundFollowResponses[keyof PlaygroundFollowResponses];
+
+export type PlaygroundApproveData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/playground/approve';
+};
+
+export type PlaygroundApproveResponses = {
+    /**
+     * Outcome
+     */
+    200: ActionResult;
+};
+
+export type PlaygroundApproveResponse = PlaygroundApproveResponses[keyof PlaygroundApproveResponses];
+
+export type PlaygroundReplyData = {
+    body: MessageRequest;
+    path?: never;
+    query?: never;
+    url: '/playground/reply';
+};
+
+export type PlaygroundReplyErrors = {
+    /**
+     * Error
+     */
+    404: ErrorResponse;
+};
+
+export type PlaygroundReplyError = PlaygroundReplyErrors[keyof PlaygroundReplyErrors];
+
+export type PlaygroundReplyResponses = {
+    /**
+     * Outcome, with the refund transaction when there was one
+     */
+    200: ActionResult;
+};
+
+export type PlaygroundReplyResponse = PlaygroundReplyResponses[keyof PlaygroundReplyResponses];
+
+export type ResetPlaygroundData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/playground/reset';
+};
+
+export type ResetPlaygroundErrors = {
+    /**
+     * Error
+     */
+    429: ErrorResponse;
+};
+
+export type ResetPlaygroundError = ResetPlaygroundErrors[keyof ResetPlaygroundErrors];
+
+export type ResetPlaygroundResponses = {
+    /**
+     * The fresh state
+     */
+    200: PlaygroundState;
+};
+
+export type ResetPlaygroundResponse = ResetPlaygroundResponses[keyof ResetPlaygroundResponses];
