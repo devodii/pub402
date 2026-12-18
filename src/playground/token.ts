@@ -12,8 +12,16 @@ export interface DemoToken {
 }
 
 export async function fundWithFriendbot(publicKey: string): Promise<void> {
-  const response = await fetch(`https://friendbot.stellar.org/?addr=${publicKey}`);
-  if (!response.ok) throw new Error(`friendbot returned ${response.status} for ${publicKey}`);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(`https://friendbot.stellar.org/?addr=${publicKey}`);
+      if (!response.ok) throw new Error(`friendbot returned ${response.status} for ${publicKey}`);
+      return;
+    } catch (error) {
+      if (attempt === 4) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
+    }
+  }
 }
 
 async function submitClassic(source: Keypair, operations: xdr.Operation[]): Promise<string> {
