@@ -1,47 +1,46 @@
 import type { Server } from "node:http";
-import express, { type ErrorRequestHandler, type Express } from "express";
+import { federation } from "@fedify/hono";
+import { serve } from "@hono/node-server";
+import { Hono, type ErrorHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { HTTPException } from "hono/http-exception";
+import type { ErrorResponse } from "../api/generated/index.js";
 import type { AppContext } from "./context.js";
-import { adminRouter } from "./routes/admin.js";
-import { inboxRouter } from "./routes/inbox.js";
-import { publicRouter } from "./routes/public.js";
+import { inboxGate } from "../fed/gate.js";
+import { adminRoutes } from "./routes/admin.js";
+import { publicRoutes } from "./routes/public.js";
 
-interface HttpError extends Error {
-  readonly status?: number;
-  readonly type?: string;
-}
-
-const errorHandler: ErrorRequestHandler = (error: HttpError, _request, response, next) => {
-  if (response.headersSent) {
-    next(error);
-    return;
-  }
-  if (error.type === "entity.too.large") {
-    response.status(413).json({ error: "payload_too_large" });
-    return;
-  }
-  if (error.status && error.status < 500) {
-    response.status(error.status).json({ error: error.message });
-    return;
-  }
-  response.status(500).json({ error: "internal_error" });
+const onError: ErrorHandler = (error, c) => {
+  if (error instanceof HTTPException) return error.getResponse();
+  console.error(error);
+  return c.json({ error: "internal_error" } satisfies ErrorResponse, 500);
 };
 
-export function createPublicApp(context: AppContext): Express {
-  return express().disable("x-powered-by").use(publicRouter(context), inboxRouter(context)).use(errorHandler);
-}
+export const createPublicApp = (context: AppContext) =>
+  new Hono()
+    .route("/", publicRoutes(context))
+    .post(
+      "/users/:identifier/inbox",
+      bodyLimit({
+        maxSize: context.config.limits.max_body_bytes,
+        onError: (c) => c.json({ error: "payload_too_large" } satisfies ErrorResponse, 413),
+      }),
+      inboxGate(context),
+    )
+    .use(federation(context.federation, () => undefined))
+    .onError(onError);
 
-export function createAdminApp(context: AppContext): Express {
-  return express().disable("x-powered-by").use(express.json()).use("/admin", adminRouter(context)).use(errorHandler);
-}
+export const createAdminApp = (context: AppContext) =>
+  new Hono().route("/admin", adminRoutes(context)).onError(onError);
 
 export interface RunningNode {
   readonly context: AppContext;
   stop(): Promise<void>;
 }
 
-const listen = (app: Express, port: number, host?: string): Promise<Server> =>
+const listen = (fetch: Hono["fetch"], port: number, hostname?: string): Promise<Server> =>
   new Promise((resolve, reject) => {
-    const server = host ? app.listen(port, host, () => resolve(server)) : app.listen(port, () => resolve(server));
+    const server = serve({ fetch, port, ...(hostname ? { hostname } : {}) }, () => resolve(server as Server));
     server.once("error", reject);
   });
 
@@ -54,8 +53,8 @@ const close = (server: Server): Promise<void> =>
 export async function startNode(context: AppContext): Promise<RunningNode> {
   const { port, admin_port } = context.config.server;
   const servers = [
-    await listen(createPublicApp(context), port),
-    await listen(createAdminApp(context), admin_port, "127.0.0.1"),
+    await listen(createPublicApp(context).fetch, port),
+    await listen(createAdminApp(context).fetch, admin_port, "127.0.0.1"),
   ];
   return { context, stop: async () => void (await Promise.all(servers.map(close))) };
 }

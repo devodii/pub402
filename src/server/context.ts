@@ -1,29 +1,28 @@
+import type { Federation } from "@fedify/fedify";
+import type { webcrypto } from "node:crypto";
 import { join } from "node:path";
-import { localIdentity, type LocalIdentity } from "../ap/actor.js";
-import { createActorFetcher, type ActorFetcher } from "../ap/fetch.js";
-import { loadOrCreateKeyPair, type KeyPair } from "../ap/keys.js";
-import { formatHandle } from "../ap/webfinger.js";
+import { buildFederation } from "../fed/federation.js";
+import { loadOrCreateKeyPair } from "../fed/keys.js";
 import { resolveAsset, type Config, type ResolvedAsset } from "../config/schema.js";
 import { parseAmount } from "../pay/amounts.js";
-import { STELLAR_SECRET_ENV } from "../pay/secret.js";
 import type { Facilitator } from "../pay/facilitator.js";
 import { ReplayGuard } from "../pay/replay.js";
 import { PostageGate } from "../pay/x402.js";
 import type { PricingPolicy } from "../policy/pricing.js";
-import type { Sender } from "../policy/trust.js";
 import { openFileStore } from "../store/file-store.js";
-import type { InboxEvent, Store } from "../store/store.js";
+import type { Receipt, Store } from "../store/store.js";
+import { STELLAR_SECRET_ENV } from "./env.js";
 
 export interface AppContext {
   readonly config: Config;
-  readonly identity: LocalIdentity;
-  readonly keys: KeyPair;
   readonly store: Store;
-  readonly fetcher: ActorFetcher;
+  readonly keys: webcrypto.CryptoKeyPair;
+  readonly federation: Federation<void>;
   readonly gate: PostageGate;
   readonly replay: ReplayGuard;
   readonly asset: ResolvedAsset;
   readonly pricing: PricingPolicy;
+  readonly receipts: Map<string, Receipt>;
   readonly stellarSecret: string | undefined;
   readonly now: () => Date;
 }
@@ -38,53 +37,37 @@ export async function createContext(
   config: Config,
   { facilitator, stellarSecret = process.env[STELLAR_SECRET_ENV], now = () => new Date() }: ContextOptions,
 ): Promise<AppContext> {
-  const identity = localIdentity(config);
-  const asset = resolveAsset(config.stellar);
+  const { server, stellar, actor, policy } = config;
+  const asset = resolveAsset(stellar);
   const [keys, store] = await Promise.all([
-    loadOrCreateKeyPair(join(config.server.data_dir, "keys")),
-    openFileStore(config.server.data_dir),
+    loadOrCreateKeyPair(join(server.data_dir, "keys.json")),
+    openFileStore(server.data_dir),
   ]);
-  const { postage } = config.policy;
-  const gate = await PostageGate.create({
-    facilitator,
-    network: config.stellar.network,
-    asset,
-    payTo: config.stellar.pay_to,
-    resourceUrl: identity.inboxUrl,
-    policyUrl: `${config.server.public_url}/policy`,
-    handle: formatHandle(identity.handle),
-    refundOnReply: config.policy.refund.on_reply,
-  });
-  return {
+  const node: Omit<AppContext, "federation"> = {
     config,
-    identity,
-    keys,
     store,
-    gate,
+    keys,
     asset,
     stellarSecret,
     now,
-    fetcher: createActorFetcher({
-      store,
-      now,
-      signer: { keyId: identity.keyId, privateKeyPem: keys.privateKeyPem },
-    }),
+    receipts: new Map(),
     replay: new ReplayGuard(store.payments, now),
     pricing: {
-      base: parseAmount(postage.base, asset.decimals),
-      max: parseAmount(postage.surge.max, asset.decimals),
-      multiplier: postage.surge.multiplier,
-      windowSeconds: postage.surge.window_seconds,
+      base: parseAmount(policy.postage.base, asset.decimals),
+      max: parseAmount(policy.postage.surge.max, asset.decimals),
+      multiplier: policy.postage.surge.multiplier,
+      windowSeconds: policy.postage.surge.window_seconds,
     },
+    gate: await PostageGate.create({
+      facilitator,
+      network: stellar.network,
+      asset,
+      payTo: stellar.pay_to,
+      resourceUrl: `${server.public_url}/users/${actor.username}/inbox`,
+      policyUrl: `${server.public_url}/policy`,
+      handle: `@${actor.username}@${new URL(server.public_url).host}`,
+      refundOnReply: policy.refund.on_reply,
+    }),
   };
-}
-
-export const record = (context: AppContext, event: Omit<InboxEvent, "ts">): Promise<void> =>
-  context.store.appendEvent({ ts: context.now().toISOString(), ...event });
-
-export async function describeSender(context: AppContext, actorUrl: string): Promise<Sender> {
-  const { host } = new URL(actorUrl);
-  const actor = await context.fetcher.fetchActor(actorUrl);
-  const username = actor.preferredUsername ?? actorUrl.split("/").pop() ?? "unknown";
-  return { actor: actorUrl, handle: formatHandle({ username, host }), domain: host };
+  return { ...node, federation: buildFederation(node) };
 }

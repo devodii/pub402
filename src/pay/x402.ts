@@ -6,6 +6,7 @@ import {
 import { x402ResourceServer } from "@x402/core/server";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";
 import { ExactStellarScheme } from "@x402/stellar/exact/server";
+import type { PaymentRequired } from "../api/generated/index.js";
 import type { ResolvedAsset } from "../config/schema.js";
 import type BigNumber from "bignumber.js";
 import { fromBaseUnits, toBaseUnits } from "./amounts.js";
@@ -39,7 +40,7 @@ export type PaymentReading =
 
 export interface Challenge {
   readonly headers: Readonly<Record<string, string>>;
-  readonly body: Readonly<Record<string, unknown>>;
+  readonly body: PaymentRequired;
 }
 
 export type VerifiedPayment =
@@ -75,7 +76,7 @@ export class PostageGate {
     }
   }
 
-  async challenge(price: BigNumber, reason: string): Promise<Challenge> {
+  async challenge(price: BigNumber, reason: NonNullable<PaymentRequired["reason"]>): Promise<Challenge> {
     const requirements = await this.requirementsFor(price);
     const paymentRequired = await this.server.createPaymentRequiredResponse(
       requirements,

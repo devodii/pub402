@@ -2,15 +2,6 @@ import type { Follower, InboxEvent, Message, Receipt, Refund } from "../api/gene
 
 export type { Follower, InboxEvent, Message, Receipt, Refund };
 
-export interface CachedActor {
-  readonly document: Readonly<Record<string, unknown>>;
-  readonly fetched_at: string;
-}
-
-export interface SeenActivity {
-  readonly seen_at: string;
-}
-
 export interface ConsumedPayment {
   readonly consumed_at: string;
   readonly tx_hash?: string;
@@ -28,8 +19,6 @@ export interface Collection<V> {
 export interface CollectionValues {
   readonly messages: Message;
   readonly followers: Follower;
-  readonly actors: CachedActor;
-  readonly seenActivities: SeenActivity;
   readonly payments: ConsumedPayment;
 }
 

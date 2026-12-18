@@ -2,10 +2,10 @@ import { Asset, BASE_FEE, Keypair, Memo, Operation, TransactionBuilder } from "@
 import { getHorizonClient, getNetworkPassphrase } from "@x402/stellar";
 import BigNumber from "bignumber.js";
 import type { AppContext } from "../server/context.js";
-import { record } from "../server/context.js";
+import { STELLAR_SECRET_ENV } from "../server/env.js";
+import { record } from "../store/record.js";
 import type { Message, Refund } from "../store/store.js";
 import { parseAmount } from "./amounts.js";
-import { STELLAR_SECRET_ENV } from "./secret.js";
 
 const inFlight = new Map<string, Promise<Refund>>();
 

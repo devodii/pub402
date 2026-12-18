@@ -5,8 +5,6 @@ import type { Collection, CollectionName, CollectionValues, InboxEvent, Store } 
 const COLLECTION_FILES: ReadonlyArray<readonly [CollectionName, string]> = [
   ["messages", "messages"],
   ["followers", "followers"],
-  ["actors", "actors"],
-  ["seenActivities", "seen_activities"],
   ["payments", "payments"],
 ];
 
