@@ -417,8 +417,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PlaygroundSendRequest" }
             examples:
-              friend: { summary: A friend, delivered free, value: { as: carol, text: Hi Odii, it is Carol, max_price: "0" } }
-              seeThe402: { summary: A stranger who refuses to pay, gets the price, value: { as: bot, text: Hello, max_price: "0" } }
+              friend: { summary: "A friend, delivered free", value: { as: carol, text: "Hi Odii, it is Carol", max_price: "0" } }
+              seeThe402: { summary: "A stranger who refuses to pay, gets the price", value: { as: bot, text: Hello, max_price: "0" } }
               pays: { summary: A stranger who pays up to 1, value: { as: bot, text: Hello with postage, max_price: "1" } }
       responses:
         "200":

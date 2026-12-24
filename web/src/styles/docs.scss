@@ -1,0 +1,257 @@
+@use "tokens" as *;
+@use "mixins" as *;
+@use "base";
+@use "ui";
+@use "layout";
+
+$code-bg: hsl(0 0% 6%);
+$code-border: hsl(0 0% 16%);
+$code-text: hsl(0 0% 88%);
+$methods: (get: --info, post: --success, put: --warning, patch: --warning, delete: --destructive, head: --muted-foreground, options: --muted-foreground);
+
+.brand .sub { color: hsl(var(--muted-foreground)); font-weight: 400; }
+.site-header nav { gap: 0.15rem; a.button { text-decoration: none; } }
+#theme-toggle {
+  .sun { display: none; }
+  :root[data-theme="dark"] & { .sun { display: block; } .moon { display: none; } }
+}
+main.docs { padding-bottom: 5rem; }
+
+.swagger-ui {
+  color: hsl(var(--foreground));
+  font-family: var(--sans);
+
+  // Swagger hard-codes its fonts and colours on dozens of elements, so these two blanket
+  // rules hand control back to the tokens. Code, highlighted output and badges are excluded.
+  *:not(code, pre, kbd, samp, textarea, .microlight) { font-family: inherit !important; }
+  *:not(svg, svg *, a, code, pre, pre *, .microlight, .microlight *, .btn, .btn *, .opblock-summary-method, .info .title small, .info .title small *, input, textarea, select, .copy-to-clipboard, .copy-to-clipboard *) { color: inherit !important; }
+  :is(code, pre, kbd, samp, textarea, .microlight, .opblock-summary-path, .opblock-summary-operation-id, .parameter__type, .parameter__in, .parameter__extension, .response__extension, .model, .info .base-url, table.headers td, .response-col_status .response-undocumented) {
+    font-family: var(--mono) !important;
+  }
+
+  .wrapper { max-width: none; padding: 0; }
+  a { color: hsl(var(--info)); text-decoration: none; &:hover { text-decoration: underline; text-underline-offset: 3px; } }
+
+  // Title block
+  .info {
+    margin: 2.75rem 0 1.5rem;
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 2.4rem;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 1.1;
+      small {
+        position: static;
+        margin: 0.35rem 0 0;
+        padding: 0.1rem 0.6rem;
+        border: 1px solid hsl(var(--border));
+        border-radius: 999px;
+        background: hsl(var(--muted));
+        color: hsl(var(--muted-foreground));
+        pre { margin: 0; padding: 0; background: none; border: 0; font: 500 0.7rem/1.6 var(--mono) !important; color: inherit !important; }
+        &.version-stamp { border-color: hsl(var(--info) / 0.3); background: hsl(var(--info) / 0.1); color: hsl(var(--info)); }
+      }
+    }
+    .link { font: 500 0.8rem var(--mono) !important; }
+    hgroup.main { margin: 0; }
+  }
+  .markdown, .renderedMarkdown {
+    p, li { font-size: 0.93rem; line-height: 1.7; margin: 0.5rem 0; }
+    ol, ul { padding-left: 1.4rem; }
+    code {
+      padding: 0.12rem 0.38rem;
+      border-radius: 5px;
+      background: hsl(var(--muted));
+      box-shadow: inset 0 0 0 1px hsl(var(--border));
+      color: hsl(var(--foreground));
+      font-size: 0.82em;
+      font-weight: 500;
+    }
+  }
+  .info__externaldocs { margin-top: 0.75rem; }
+
+  // Servers
+  .scheme-container {
+    margin: 0 0 1.5rem;
+    padding: 1rem 0 1.25rem;
+    background: transparent;
+    box-shadow: none;
+    border-top: 1px solid hsl(var(--border));
+    border-bottom: 1px solid hsl(var(--border));
+  }
+  .servers > label { display: grid; gap: 0.4rem; max-width: 36rem; font-size: 0.8rem; font-weight: 500; }
+  .servers-title { font-size: 0.8rem; font-weight: 500; }
+
+  // Controls shared with the app
+  select, input[type="text"], input[type="password"], input[type="search"], input[type="email"], input[type="file"], textarea { @include field; width: auto; box-shadow: none; }
+  .parameters-col_description input[type="text"], .parameters-col_description select, .parameters-col_description textarea { width: 100%; max-width: 22rem; }
+  select {
+    width: 100%;
+    padding-right: 2rem;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.6rem center;
+    background-repeat: no-repeat;
+  }
+  textarea { width: 100%; min-height: 6rem; line-height: 1.55; font-size: 0.8rem; }
+  input[type="checkbox"], input[type="radio"] { accent-color: hsl(var(--foreground)); }
+
+  .btn {
+    @include button;
+    @include button-secondary;
+    box-shadow: none;
+    padding: 0.4rem 0.85rem;
+    font-size: 0.84rem;
+    font-weight: 500;
+    text-shadow: none;
+    &.execute { --bg: var(--primary); --fg: var(--primary-foreground); border-color: hsl(var(--bg)); background: hsl(var(--bg)); color: hsl(var(--fg)) !important; &:hover:not(:disabled) { background: hsl(var(--bg) / 0.86); border-color: hsl(var(--bg)); } }
+    &.cancel, &.btn-clear { --fg: var(--destructive); border-color: hsl(var(--destructive) / 0.4); &:hover:not(:disabled) { background: hsl(var(--destructive) / 0.08); border-color: hsl(var(--destructive) / 0.6); } }
+    &.btn-clear { --fg: var(--secondary-foreground); border-color: hsl(var(--input)); &:hover:not(:disabled) { background: hsl(var(--muted)); border-color: hsl(var(--muted-foreground) / 0.55); } }
+    &.authorize { --fg: var(--success); border-color: hsl(var(--success) / 0.45); svg { fill: currentColor; } }
+  }
+  .btn-group { gap: 0.5rem; padding: 1rem 1.1rem; .btn { flex: 1; border-radius: calc(var(--radius) - 1px); } }
+  .execute-wrapper { padding: 1rem 1.1rem; }
+  .copy-to-clipboard { background: hsl(0 0% 14%); border-radius: 6px; button { opacity: 0.8; &:hover { opacity: 1; } } }
+
+  // Tag headings
+  .opblock-tag-section { margin-top: 0.5rem; }
+  .opblock-tag {
+    margin: 0 0 0.75rem;
+    padding: 0.7rem 0.25rem;
+    border-bottom: 1px solid hsl(var(--border));
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    transition: background-color 0.12s;
+    &:hover { background: hsl(var(--muted) / 0.5); }
+    small { font-size: 0.85rem; font-weight: 400; letter-spacing: 0; color: hsl(var(--muted-foreground)) !important; }
+    svg { fill: currentColor; opacity: 0.55; }
+  }
+
+  // Operations
+  .opblock {
+    margin: 0 0 0.6rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: calc(var(--radius) + 2px);
+    background: hsl(var(--card));
+    box-shadow: none;
+    overflow: hidden;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    &:hover { box-shadow: var(--shadow-sm); }
+    .opblock-summary { padding: 0.45rem 0.6rem; gap: 0.7rem; border: 0; }
+    .opblock-summary-control:focus-visible { @include ring; border-radius: 8px; }
+    .opblock-summary-method {
+      min-width: 4.3rem;
+      padding: 0.3rem 0;
+      border-radius: 6px;
+      font: 600 0.7rem/1.4 var(--mono) !important;
+      letter-spacing: 0.05em;
+      text-shadow: none;
+    }
+    .opblock-summary-path { font-size: 0.9rem; font-weight: 500; }
+    .opblock-summary-description { font-size: 0.82rem; color: hsl(var(--muted-foreground)) !important; }
+    .opblock-summary-path__deprecated { text-decoration-color: hsl(var(--muted-foreground)); }
+    .opblock-section-header {
+      min-height: 0;
+      padding: 0.55rem 1.1rem;
+      border-top: 1px solid hsl(var(--border));
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--subtle));
+      box-shadow: none;
+      h4 { margin: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em; }
+      label { font-size: 0.8rem; font-weight: 500; }
+    }
+    .opblock-description-wrapper, .opblock-external-docs-wrapper, .opblock-title_normal { padding: 0.9rem 1.1rem; font-size: 0.88rem; }
+    .opblock-body > .opblock-description-wrapper { padding-bottom: 0.4rem; }
+    .tab-header { padding: 0 1.1rem; }
+    .opblock-body > div > .parameters-container, .opblock-body .parameters-container .table-container, .responses-wrapper .responses-inner, .opblock-section > .table-container { padding: 0.5rem 1.1rem 0.9rem; }
+    .responses-inner h4, .responses-inner h5 { font-size: 0.8rem; font-weight: 600; margin: 0.9rem 0 0.4rem; }
+  }
+  @each $method, $token in $methods {
+    .opblock.opblock-#{$method} {
+      background: hsl(var(#{$token}) / 0.035);
+      border-color: hsl(var(#{$token}) / 0.28);
+      .opblock-summary-method { background: hsl(var(#{$token}) / 0.14); box-shadow: inset 0 0 0 1px hsl(var(#{$token}) / 0.35); color: hsl(var(#{$token})) !important; }
+      .opblock-summary { border-color: transparent; }
+      &.is-open .opblock-summary { border-bottom: 1px solid hsl(var(#{$token}) / 0.22); }
+      .tab li.active { box-shadow: inset 0 -2px 0 hsl(var(#{$token})); }
+    }
+  }
+
+  // Tables and parameters
+  table { width: 100%; }
+  table thead tr td, table thead tr th {
+    padding: 0.55rem 0;
+    border-bottom: 1px solid hsl(var(--border));
+    color: hsl(var(--muted-foreground)) !important;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  table tbody tr td { padding: 0.75rem 0.5rem 0.75rem 0; vertical-align: top; }
+  table tbody tr + tr td { border-top: 1px solid hsl(var(--border) / 0.6); }
+  .parameters-col_name { width: 22%; }
+  .parameter__name { font-size: 0.88rem; font-weight: 600; &.required span { display: none; } &.required::after { padding: 0 0 0 0.4rem; top: -0.2rem; color: hsl(var(--destructive) / 0.85) !important; font-size: 0.62rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; } }
+  .parameter__type { font-size: 0.74rem; font-weight: 500; color: hsl(var(--muted-foreground)) !important; }
+  .parameter__in { font-size: 0.72rem; font-weight: 500; color: hsl(var(--muted-foreground)) !important; opacity: 0.8; }
+  .response-col_status { font: 600 0.85rem var(--mono) !important; }
+  .response-col_description__inner, .response-col_description .markdown p { font-size: 0.86rem; }
+  .responses-table .response-col_links { font-size: 0.82rem; }
+
+  // Tabs
+  .tab { gap: 1.1rem; margin: 0.4rem 0; li { min-width: 0; padding: 0.3rem 0; font-size: 0.8rem; font-weight: 500; color: hsl(var(--muted-foreground)) !important; &:first-of-type::after { display: none; } &.active { color: hsl(var(--foreground)) !important; box-shadow: inset 0 -2px 0 hsl(var(--foreground)); } button.tablinks { font-weight: 500; } } }
+
+  .response-control-media-type--accept-controller select, .content-type, select.content-type { border-color: hsl(var(--input)); }
+
+  // Code, requests and responses stay dark in both themes, like the app's terminal
+  pre.microlight, .microlight, .highlight-code pre, .curl-command pre, .request-url pre, textarea.curl, .opblock-body pre, table.headers td pre {
+    margin: 0.4rem 0 0.2rem;
+    padding: 0.9rem 1rem !important;
+    border: 1px solid $code-border;
+    border-radius: calc(var(--radius) - 1px);
+    background: $code-bg !important;
+    color: $code-text !important;
+    font-size: 0.76rem !important;
+    font-weight: 400 !important;
+    line-height: 1.65;
+    font-family: "JetBrains Mono Variable", var(--mono) !important;
+    font-feature-settings: "calt" 1, "zero" 1;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .opblock-body pre.microlight span, .microlight span { font-weight: 400 !important; }
+  .highlight-code { position: relative; }
+  .request-url pre { word-break: break-all; }
+
+  // Schemas
+  section.models {
+    margin: 2.5rem 0 1rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: calc(var(--radius) + 2px);
+    h4 { margin: 0; padding: 0.7rem 1.1rem; font-size: 0.9rem; font-weight: 600; }
+    .model-container { margin: 0; border-radius: 0; background: transparent; }
+    .model-box { background: transparent; }
+  }
+  .model, .model-title { font-size: 0.8rem; }
+  .model-toggle::after { filter: grayscale(1); }
+  .errors-wrapper { border-radius: 8px; background: hsl(var(--destructive) / 0.08); border: 1px solid hsl(var(--destructive) / 0.3); }
+  .loading-container { padding: 4rem 0; }
+
+  @media (max-width: 40rem) {
+    .info .title { font-size: 1.8rem; flex-wrap: wrap; }
+    .opblock .opblock-summary { flex-wrap: wrap; gap: 0.4rem 0.6rem; }
+    .opblock .opblock-summary-path { font-size: 0.82rem; overflow-wrap: anywhere; }
+    .opblock .opblock-summary-description { flex-basis: 100%; }
+    .opblock-body > div > .parameters-container, .opblock-body .parameters-container .table-container, .responses-wrapper .responses-inner, .opblock-section > .table-container { padding: 0.4rem 0.6rem 0.8rem; }
+    .parameters-col_name { width: auto; }
+    table { display: block; overflow-x: auto; }
+  }
+}
+
+@media (max-width: 40rem) {
+  .brand .sub, .site-header nav a[href$="openapi.yaml"] { display: none; }
+}
