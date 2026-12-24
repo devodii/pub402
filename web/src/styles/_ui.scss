@@ -1,4 +1,5 @@
 @use "tokens" as *;
+@use "mixins" as *;
 
 .label { display: block; margin-bottom: 0.4rem; font-size: 0.8rem; font-weight: 500; color: hsl(var(--foreground)); }
 .hint { margin-top: 0.4rem; font-size: 0.75rem; color: hsl(var(--muted-foreground)); }
@@ -6,24 +7,7 @@
 
 .input,
 .textarea,
-.select-trigger {
-  width: 100%;
-  min-height: 2.25rem;
-  padding: 0.4rem 0.7rem;
-  border: 1px solid hsl(var(--input));
-  border-radius: calc(var(--radius) - 1px);
-  background: hsl(var(--background));
-  color: inherit;
-  font: inherit;
-  font-size: 0.86rem;
-  transition: border-color 0.12s, box-shadow 0.12s, background-color 0.12s;
-
-  &::placeholder { color: hsl(var(--muted-foreground) / 0.7); }
-  &:hover:not(:disabled):not(:focus-visible) { border-color: hsl(var(--muted-foreground) / 0.6); }
-  &:focus-visible { @include ring; }
-  &:disabled { cursor: not-allowed; opacity: 0.5; background: hsl(var(--muted)); }
-  &[aria-invalid="true"] { border-color: hsl(var(--destructive)); &:focus-visible { @include ring(var(--destructive)); } }
-}
+.select-trigger { @include field; }
 
 .textarea { min-height: 5.5rem; resize: vertical; line-height: 1.5; }
 
@@ -34,37 +18,9 @@
 }
 
 .button {
-  --bg: var(--primary);
-  --fg: var(--primary-foreground);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  min-height: 2.25rem;
-  padding: 0.4rem 0.85rem;
-  border: 1px solid hsl(var(--bg));
-  border-radius: calc(var(--radius) - 1px);
-  background: hsl(var(--bg));
-  color: hsl(var(--fg));
-  font: inherit;
-  font-size: 0.84rem;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 0.12s, border-color 0.12s, transform 0.08s, box-shadow 0.12s, opacity 0.12s;
+  @include button;
 
-  &:hover:not(:disabled) { background: hsl(var(--bg) / 0.86); }
-  &:active:not(:disabled) { transform: scale(0.98); }
-  &:focus-visible { @include ring; }
-  &:disabled { cursor: not-allowed; opacity: 0.45; }
-  &[aria-busy="true"] { cursor: progress; }
-
-  &.secondary, &.outline {
-    --bg: var(--secondary);
-    --fg: var(--secondary-foreground);
-    border-color: hsl(var(--input));
-    &:hover:not(:disabled) { background: hsl(var(--muted)); border-color: hsl(var(--muted-foreground) / 0.55); }
-  }
+  &.secondary, &.outline { @include button-secondary; }
   &.ghost { --bg: var(--background); border-color: transparent; background: transparent; color: hsl(var(--muted-foreground)); &:hover:not(:disabled) { background: hsl(var(--muted)); color: hsl(var(--foreground)); } }
   &.destructive { --bg: var(--destructive); --fg: 0 0% 100%; }
   &.sm { min-height: 1.85rem; padding: 0.2rem 0.6rem; font-size: 0.78rem; }
