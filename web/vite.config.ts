@@ -1,38 +1,31 @@
 import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 
 const api = (path: string) => fileURLToPath(new URL(`../packages/api/src/${path}`, import.meta.url));
-const swagger = dirname(createRequire(import.meta.url).resolve("swagger-ui-dist/package.json"));
+const spec = fileURLToPath(new URL("../openapi/pub402.yaml", import.meta.url));
 
-const docFiles: Record<string, string> = {
-  "api/openapi.yaml": fileURLToPath(new URL("../openapi/pub402.yaml", import.meta.url)),
-  "api/swagger-ui.css": join(swagger, "swagger-ui.css"),
-  "api/swagger-ui-bundle.js": join(swagger, "swagger-ui-bundle.js"),
-};
-
-const apiDocs = (): Plugin => ({
-  name: "api-docs",
+const apiSpec = (): Plugin => ({
+  name: "api-spec",
   configureServer(server) {
-    server.middlewares.use((request, response, next) => {
-      const path = (request.url ?? "").split("?")[0]!.replace(/^\//, "").replace(/^api\/?$/, "api/index.html");
-      const file = path === "api/index.html" ? fileURLToPath(new URL("./public/api/index.html", import.meta.url)) : docFiles[path];
-      if (!file) return next();
-      response.setHeader("content-type", file.endsWith(".css") ? "text/css" : file.endsWith(".js") ? "text/javascript" : file.endsWith(".html") ? "text/html" : "text/yaml");
-      response.end(readFileSync(file));
+    server.middlewares.use("/api/openapi.yaml", (_request, response) => {
+      response.setHeader("content-type", "text/yaml");
+      response.end(readFileSync(spec));
     });
   },
   generateBundle() {
-    for (const [fileName, path] of Object.entries(docFiles)) this.emitFile({ type: "asset", fileName, source: readFileSync(path) });
+    this.emitFile({ type: "asset", fileName: "api/openapi.yaml", source: readFileSync(spec) });
   },
 });
 
 export default defineConfig({
   base: "./",
-  plugins: [react(), apiDocs()],
+  plugins: [react(), apiSpec()],
   resolve: { alias: [{ find: "@pub402/api/client", replacement: api("client.gen.ts") }, { find: "@pub402/api", replacement: api("index.ts") }] },
-  build: { target: "es2022", cssCodeSplit: true },
+  build: {
+    target: "es2022",
+    cssCodeSplit: true,
+    rollupOptions: { input: { main: fileURLToPath(new URL("index.html", import.meta.url)), api: fileURLToPath(new URL("api/index.html", import.meta.url)) } },
+  },
 });
